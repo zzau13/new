@@ -1,4 +1,4 @@
-	.text
+	.att_syntax
 	.file	"local_owner.ll"
 	.hidden	COUNT_u32
 	.type	COUNT_u32,@object

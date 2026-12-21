@@ -1,6 +1,6 @@
 # Static identity tests across libraries
 
-Run `python3 -B check.py` on Linux x86-64 with Python 3, GCC, glibc, and LLVM 19. `LIBLLVM` may be defined with the path to the LLVM 19 library. The tests use temporary directories. `results.txt` includes the output obtained with LLVM 19.1.7 and glibc 2.41.
+Follow the [Linux setup](../../README.md#reproduce-the-linux-runs) and run `python3 -B run.py --suite generic-static-edge-cases` from the repository root. The tests use temporary directories. [results.txt](results.txt) records the run with LLVM 23.1.7 from Rust `nightly-2026-12-15` and glibc 2.44.
 
 ## What is checked
 
@@ -12,4 +12,4 @@ Run `python3 -B check.py` on Linux x86-64 with Python 3, GCC, glibc, and LLVM 19
 The modules from the LLVM model are reused for the pre-RFC. Declaration identity, types, and the ABI are represented by test labels. The code demonstrates the difference between coordinated and separate storage. It does not execute the hypothetical Rust feature, nor does it test unloading modules with active references.
 
 - [Rust Reference on the identity of references to a static](https://doc.rust-lang.org/reference/items/static-items.html)
-- [LLVM 19 LangRef on constant expressions](https://releases.llvm.org/19.1.0/docs/LangRef.html#constant-expressions)
+- [LLVM LangRef on constant expressions](https://llvm.org/docs/LangRef.html#constant-expressions)

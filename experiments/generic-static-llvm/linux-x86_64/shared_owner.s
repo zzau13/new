@@ -1,4 +1,4 @@
-	.text
+	.att_syntax
 	.file	"shared_owner.ll"
 	.type	COUNT_u32,@object
 	.bss

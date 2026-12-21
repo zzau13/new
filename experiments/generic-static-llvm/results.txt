@@ -1,4 +1,4 @@
-LLVM 19.1.7  O2 PIC
+LLVM 23.1.7  O2 PIC
 PASS x86_64-unknown-linux-gnu [x86-64] checked 5 IR modules before and after O2
 PASS x86_64-pc-windows-msvc [x86-64] checked 5 IR modules before and after O2
 PASS arm64-apple-macosx14.0.0 [apple-m1] checked 5 IR modules before and after O2

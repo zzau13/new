@@ -1,9 +1,9 @@
-LLVM 19.1.7  O2 PIC
+LLVM 23.1.7  O2 PIC
 PASS x86_64-unknown-linux-gnu [x86-64] checked 3 IR modules before and after O2
 one_owner=True same_address=True results=(1, 2)
 one_owner=False same_address=False results=(1, 1)
 ELF data relocation: REF == &COUNT_u32, observed value 1
-LLVM 19.1.7  O2 PIC
+LLVM 23.1.7  O2 PIC
 Expected LLVM rejection: rejected.ll:3:21: error: expected value token
 @REF = constant ptr load (ptr, ptr @cache_u32), align 8
                     ^

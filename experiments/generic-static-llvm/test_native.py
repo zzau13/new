@@ -1,4 +1,5 @@
 """Link and run the Windows x64 and macOS arm64 LLVM models on their hosts."""
+import os
 from pathlib import Path
 import platform
 import subprocess as sp
@@ -43,7 +44,14 @@ def build(work):
 
 
 def compile_ir(source, output):
-    sp.run(["clang", "-O2", "-c", source, "-o", output], check=True)
+    if "RUST_LLVM_BIN" in os.environ:
+        tools = Path(os.environ["RUST_LLVM_BIN"])
+        bitcode = output.with_suffix(".bc")
+        sp.run([tools / "opt", "-passes=default<O2>", source, "-o", bitcode], check=True)
+        sp.run([tools / "llc", "-O2", "-filetype=obj", "-relocation-model=pic",
+                bitcode, "-o", output], check=True)
+    else:
+        sp.run(["clang", "-O2", "-c", source, "-o", output], check=True)
 
 
 def exercise(work):

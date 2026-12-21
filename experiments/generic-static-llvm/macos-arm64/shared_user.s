@@ -1,5 +1,5 @@
-	.section	__TEXT,__text,regular,pure_instructions
 	.build_version macos, 14, 0
+	.section	__TEXT,__text,regular,pure_instructions
 	.globl	_increment_u32
 	.p2align	2
 _increment_u32:

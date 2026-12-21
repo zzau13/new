@@ -1,17 +1,18 @@
-	.text
 	.def	@feat.00;
 	.scl	3;
 	.type	0;
 	.endef
 	.globl	@feat.00
-.set @feat.00, 0
+@feat.00 = 0
+	.att_syntax
 	.file	"plugin.ll"
 	.def	bind_slots;
 	.scl	2;
 	.type	32;
 	.endef
+	.text
 	.globl	bind_slots
-	.p2align	4, 0x90
+	.p2align	4
 bind_slots:
 .seh_proc bind_slots
 	pushq	%rsi
@@ -51,10 +52,12 @@ bind_slots:
 	movl	$1, %esi
 .LBB0_7:
 	movl	%esi, %eax
+	.seh_startepilogue
 	addq	$32, %rsp
 	popq	%rbx
 	popq	%rdi
 	popq	%rsi
+	.seh_endepilogue
 	retq
 	.seh_endproc
 
@@ -63,7 +66,7 @@ bind_slots:
 	.type	32;
 	.endef
 	.globl	address_of
-	.p2align	4, 0x90
+	.p2align	4
 address_of:
 	cmpq	$2, %rcx
 	jne	.LBB1_1
@@ -85,7 +88,7 @@ address_of:
 	.type	32;
 	.endef
 	.globl	increment
-	.p2align	4, 0x90
+	.p2align	4
 increment:
 	xorl	%eax, %eax
 	movl	$0, %edx
@@ -117,7 +120,7 @@ increment:
 	.type	32;
 	.endef
 	.globl	increment_u32
-	.p2align	4, 0x90
+	.p2align	4
 increment_u32:
 	movq	cache_u32(%rip), %rcx
 	movl	$1, %eax
@@ -130,7 +133,7 @@ increment_u32:
 	.type	32;
 	.endef
 	.globl	address_u32
-	.p2align	4, 0x90
+	.p2align	4
 address_u32:
 	movq	cache_u32(%rip), %rax
 	retq
@@ -140,7 +143,7 @@ address_u32:
 	.type	32;
 	.endef
 	.globl	increment_f32
-	.p2align	4, 0x90
+	.p2align	4
 increment_f32:
 	movq	cache_f32(%rip), %rcx
 	movl	$1, %eax
@@ -153,7 +156,7 @@ increment_f32:
 	.type	32;
 	.endef
 	.globl	address_f32
-	.p2align	4, 0x90
+	.p2align	4
 address_f32:
 	movq	cache_f32(%rip), %rax
 	retq

@@ -3,8 +3,6 @@ marking ./p00.so [0] as NODELETE due to unique symbol
 activating NODELETE for ./p00.so [0]
 calling init: ./p00.so
 opening file=./p00.so [0]; direct_opencount=1
-opening file=./p00.so [0]; direct_opencount=2
-opening file=./p00.so [0]; direct_opencount=3
 calling fini: ./p00.so [0]
 --- weak: resident=0 values=0,0 ---
 calling init: ./p00.so

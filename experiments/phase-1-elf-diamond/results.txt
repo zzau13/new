@@ -1,6 +1,6 @@
-Linux x86_64 ('glibc', '2.41')
-g++ (Debian 14.2.0-19) 14.2.0
-GNU ld (GNU Binutils for Debian) 2.44
+Linux x86_64 ('glibc', '2.44')
+g++ (GCC) 16.2.1 20260810
+GNU ld (GNU Binutils) 2.47
 PASS single   LTO=0 reverse=0 ordinary=0,1 u32_4=0,1 float_4=0,1 u32_8=0,1
 PASS single   LTO=0 reverse=1 ordinary=0,1 u32_4=0,1 float_4=0,1 u32_8=0,1
 PASS single   LTO=1 reverse=0 ordinary=0,1 u32_4=0,1 float_4=0,1 u32_8=0,1

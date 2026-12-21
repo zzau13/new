@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+import rust_llvm
+
 ROOT = Path(__file__).resolve().parent / "experiments"
 PYTHON = (sys.executable, "-B")
 SUITES = {
@@ -45,9 +47,6 @@ def reproduce(name, check_recorded, env):
 
         log = "elf-results.txt" if name == "per-monomorphization-probes" else "results.txt"
         expected = (src / log).read_text()
-        if name == "generic-static-owner-probe":
-            # The original run recorded the machine details separately.
-            expected = expected[expected.index("Manifest: closed"):]
         diff = list(difflib.unified_diff(expected.splitlines(), result.stdout.splitlines(),
                                          fromfile=log, tofile="new run"))
         if diff:
@@ -72,6 +71,13 @@ def main():
         if other in env:
             env.setdefault(var, env[other])
     selected = [args.suite] if args.suite else list(SUITES)
+    env.setdefault("RUSTUP_TOOLCHAIN", "nightly")
+    llvm_suites = {"generic-static-llvm", "generic-static-edge-cases", "per-monomorphization-probes"}
+    need_library = llvm_suites.intersection(selected) and "LIBLLVM" not in env
+    need_tools = "libloading-llvm" in selected and "RUST_LLVM_BIN" not in env
+    if need_library or need_tools:
+        for key, value in rust_llvm.settings(env).items():
+            env.setdefault(key, value)
     mismatches = []
     for name in selected:
         print(f"\n=== {name} ===", flush=True)

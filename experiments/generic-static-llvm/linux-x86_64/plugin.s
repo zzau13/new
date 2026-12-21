@@ -1,7 +1,8 @@
-	.text
+	.att_syntax
 	.file	"plugin.ll"
+	.text
 	.globl	bind_slots
-	.p2align	4, 0x90
+	.prefalign	4, .Lfunc_end0, nop
 	.type	bind_slots,@function
 bind_slots:
 	.cfi_startproc
@@ -54,7 +55,7 @@ bind_slots:
 	.cfi_endproc
 
 	.globl	address_of
-	.p2align	4, 0x90
+	.prefalign	4, .Lfunc_end1, nop
 	.type	address_of,@function
 address_of:
 	cmpq	$2, %rdi
@@ -75,7 +76,7 @@ address_of:
 	.size	address_of, .Lfunc_end1-address_of
 
 	.globl	increment
-	.p2align	4, 0x90
+	.prefalign	4, .Lfunc_end2, nop
 	.type	increment,@function
 increment:
 	xorl	%eax, %eax
@@ -106,7 +107,7 @@ increment:
 	.size	increment, .Lfunc_end2-increment
 
 	.globl	increment_u32
-	.p2align	4, 0x90
+	.prefalign	4, .Lfunc_end3, nop
 	.type	increment_u32,@function
 increment_u32:
 	movq	cache_u32(%rip), %rcx
@@ -118,7 +119,7 @@ increment_u32:
 	.size	increment_u32, .Lfunc_end3-increment_u32
 
 	.globl	address_u32
-	.p2align	4, 0x90
+	.prefalign	4, .Lfunc_end4, nop
 	.type	address_u32,@function
 address_u32:
 	movq	cache_u32(%rip), %rax
@@ -127,7 +128,7 @@ address_u32:
 	.size	address_u32, .Lfunc_end4-address_u32
 
 	.globl	increment_f32
-	.p2align	4, 0x90
+	.prefalign	4, .Lfunc_end5, nop
 	.type	increment_f32,@function
 increment_f32:
 	movq	cache_f32(%rip), %rcx
@@ -139,7 +140,7 @@ increment_f32:
 	.size	increment_f32, .Lfunc_end5-increment_f32
 
 	.globl	address_f32
-	.p2align	4, 0x90
+	.prefalign	4, .Lfunc_end6, nop
 	.type	address_f32,@function
 address_f32:
 	movq	cache_f32(%rip), %rax

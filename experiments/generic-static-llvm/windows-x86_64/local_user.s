@@ -1,17 +1,18 @@
-	.text
 	.def	@feat.00;
 	.scl	3;
 	.type	0;
 	.endef
 	.globl	@feat.00
-.set @feat.00, 0
+@feat.00 = 0
+	.att_syntax
 	.file	"local_user.ll"
 	.def	increment_u32;
 	.scl	2;
 	.type	32;
 	.endef
+	.text
 	.globl	increment_u32
-	.p2align	4, 0x90
+	.p2align	4
 increment_u32:
 	movl	$1, %eax
 	lock		xaddq	%rax, COUNT_u32(%rip)
@@ -23,7 +24,7 @@ increment_u32:
 	.type	32;
 	.endef
 	.globl	address_u32
-	.p2align	4, 0x90
+	.p2align	4
 address_u32:
 	leaq	COUNT_u32(%rip), %rax
 	retq
@@ -33,7 +34,7 @@ address_u32:
 	.type	32;
 	.endef
 	.globl	increment_f32
-	.p2align	4, 0x90
+	.p2align	4
 increment_f32:
 	movl	$1, %eax
 	lock		xaddq	%rax, COUNT_f32(%rip)
@@ -45,7 +46,7 @@ increment_f32:
 	.type	32;
 	.endef
 	.globl	address_f32
-	.p2align	4, 0x90
+	.p2align	4
 address_f32:
 	leaq	COUNT_f32(%rip), %rax
 	retq

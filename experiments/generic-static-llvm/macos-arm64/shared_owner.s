@@ -1,4 +1,3 @@
-	.section	__TEXT,__text,regular,pure_instructions
 	.build_version macos, 14, 0
 	.globl	_COUNT_u32
 .zerofill __DATA,__common,_COUNT_u32,8,3

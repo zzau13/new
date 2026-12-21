@@ -1,5 +1,5 @@
-	.section	__TEXT,__text,regular,pure_instructions
 	.build_version macos, 14, 0
+	.section	__TEXT,__text,regular,pure_instructions
 	.globl	_bind_slots
 	.p2align	2
 _bind_slots:
@@ -16,14 +16,14 @@ _bind_slots:
 	.cfi_offset w22, -48
 	mov	x19, x0
 	mov	w0, #0
-	cbz	x19, LBB0_6
+	cbz	x19, LBB0_5
 	adrp	x21, _cache_u32@PAGE
 	ldr	x8, [x21, _cache_u32@PAGEOFF]
 	adrp	x22, _cache_f32@PAGE
 	ldr	x9, [x22, _cache_f32@PAGEOFF]
 	cmp	x8, #0
 	ccmp	x9, #0, #0, eq
-	b.ne	LBB0_6
+	b.ne	LBB0_5
 	mov	w0, #17
 	mov	w1, #1
 	mov	w2, #1
@@ -33,16 +33,17 @@ _bind_slots:
 	mov	w1, #2
 	mov	w2, #1
 	blr	x19
-	mov	x8, x0
-	mov	w0, #0
-	cmp	x20, x8
-	b.eq	LBB0_6
-	cbz	x20, LBB0_6
-	cbz	x8, LBB0_6
+	cmp	x0, #0
+	ccmp	x20, #0, #4, ne
+	ccmp	x20, x0, #4, ne
+	b.eq	LBB0_4
 	str	x20, [x21, _cache_u32@PAGEOFF]
-	str	x8, [x22, _cache_f32@PAGEOFF]
+	str	x0, [x22, _cache_f32@PAGEOFF]
 	mov	w0, #1
-LBB0_6:
+	b	LBB0_5
+LBB0_4:
+	mov	w0, #0
+LBB0_5:
 	ldp	x29, x30, [sp, #32]
 	ldp	x20, x19, [sp, #16]
 	ldp	x22, x21, [sp], #48

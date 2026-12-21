@@ -4,9 +4,9 @@ These sources accompany the Pre-RFC. The archived results cover the LLVM experim
 
 ## ELF results
 
-Run `python3 linkage.py` on x86-64 Linux with Python 3, LLVM 19, GCC and GNU binutils. The default library name is `libLLVM.so.19.1`. Set `LLVM_LIBRARY` to the path of a compatible LLVM 19 shared library if necessary. The script builds in a temporary directory, invokes the LLVM C API and links with `ld.bfd` through GCC.
+Follow the [Linux setup](../../README.md#reproduce-the-linux-runs) and run `python3 -B run.py --suite per-monomorphization-probes` from the repository root. The script builds in a temporary directory, invokes the LLVM C API and links with `ld.bfd` through GCC.
 
-The observed output in `elf-results.txt` came from LLVM 19.1.7, GCC 14.2 and GNU ld 2.44. The optimizer uses `default<O2>`. Each symbol corresponds to one hypothetical key. The test deliberately uses two keys with the same initial value.
+The observed output in [elf-results.txt](elf-results.txt) came from Rust `nightly-2026-12-15`'s LLVM 23.1.7, GCC 16.2.1 and GNU ld 2.47. The optimizer uses `default<O2>`. Each symbol corresponds to one hypothetical key. The test deliberately uses two keys with the same initial value.
 
 - An owner module without local callers lost its `linkonce_odr` definition before linking. Its external user failed to link. `weak_odr` survived and linked.
 - Each of two archives held an owner object and eight external users. Both archive orders and forced inclusion of all objects yielded one address per key. A write through one caller was visible to all 16 users of that key and left the other key unchanged.

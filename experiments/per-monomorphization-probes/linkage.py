@@ -1,4 +1,4 @@
-"""Model per-crate storage with LLVM 19 IR and GNU binutils on x86-64 Linux.
+"""Model per-crate storage with LLVM IR and GNU binutils on x86-64 Linux.
 
 All compiler output goes in a fresh temporary directory. Uses the LLVM C API.
 Run with ordinary Python 3 (assertions enabled).
@@ -7,12 +7,18 @@ import ctypes as c
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 if not __debug__:
     raise SystemExit("Run Python without -O so the checks are enabled.")
 
-llvm = c.CDLL(os.getenv("LLVM_LIBRARY", "libLLVM.so.19.1"))
+library = os.getenv("LLVM_LIBRARY") or os.getenv("LIBLLVM")
+if not library:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    import rust_llvm
+    library = rust_llvm.settings()["LLVM_LIBRARY"]
+llvm = c.CDLL(library)
 Ptr, Str, Int, UInt = c.c_void_p, c.c_char_p, c.c_int, c.c_uint
 ELF = b"x86_64-unknown-linux-gnu"
 

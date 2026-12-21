@@ -6,7 +6,7 @@ target triple = "x86_64-pc-windows-msvc"
 @cache_u32 = internal unnamed_addr global ptr null, align 8
 @cache_f32 = internal unnamed_addr global ptr null, align 8
 
-define dllexport range(i32 0, 2) i32 @bind_slots(ptr readonly %resolve) local_unnamed_addr {
+define dllexport range(i32 0, 2) i32 @bind_slots(ptr nofree readonly captures(address_is_null) %resolve) local_unnamed_addr {
 entry:
   %old_i = load ptr, ptr @cache_u32, align 8
   %old_f = load ptr, ptr @cache_f32, align 8
@@ -37,7 +37,7 @@ install:                                          ; preds = %resolve_cells
   br label %common.ret
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, argmem: none, inaccessiblemem: none)
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, argmem: none, inaccessiblemem: none, target_mem: none)
 define dllexport ptr @address_of(i64 %tag) local_unnamed_addr #0 {
   %i.i = load ptr, ptr @cache_u32, align 8
   %f.i = load ptr, ptr @cache_f32, align 8
@@ -48,7 +48,7 @@ define dllexport ptr @address_of(i64 %tag) local_unnamed_addr #0 {
   ret ptr %p.i
 }
 
-; Function Attrs: mustprogress nofree norecurse nounwind willreturn memory(readwrite, inaccessiblemem: none)
+; Function Attrs: mustprogress norecurse nounwind willreturn memory(readwrite, inaccessiblemem: none, target_mem: none)
 define dllexport i64 @increment(i64 %tag) local_unnamed_addr #1 {
 entry:
   %i.i = load ptr, ptr @cache_u32, align 8
@@ -70,7 +70,7 @@ found:                                            ; preds = %entry
   br label %common.ret
 }
 
-; Function Attrs: mustprogress nofree norecurse nounwind willreturn memory(readwrite, inaccessiblemem: none)
+; Function Attrs: mustprogress norecurse nounwind willreturn memory(readwrite, inaccessiblemem: none, target_mem: none)
 define dllexport i64 @increment_u32() local_unnamed_addr #1 {
   %p = load ptr, ptr @cache_u32, align 8
   %old = atomicrmw add ptr %p, i64 1 monotonic, align 8
@@ -78,13 +78,13 @@ define dllexport i64 @increment_u32() local_unnamed_addr #1 {
   ret i64 %new
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, argmem: none, inaccessiblemem: none)
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, argmem: none, inaccessiblemem: none, target_mem: none)
 define dllexport ptr @address_u32() local_unnamed_addr #0 {
   %p = load ptr, ptr @cache_u32, align 8
   ret ptr %p
 }
 
-; Function Attrs: mustprogress nofree norecurse nounwind willreturn memory(readwrite, inaccessiblemem: none)
+; Function Attrs: mustprogress norecurse nounwind willreturn memory(readwrite, inaccessiblemem: none, target_mem: none)
 define dllexport i64 @increment_f32() local_unnamed_addr #1 {
   %p = load ptr, ptr @cache_f32, align 8
   %old = atomicrmw add ptr %p, i64 1 monotonic, align 8
@@ -92,11 +92,11 @@ define dllexport i64 @increment_f32() local_unnamed_addr #1 {
   ret i64 %new
 }
 
-; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, argmem: none, inaccessiblemem: none)
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(read, argmem: none, inaccessiblemem: none, target_mem: none)
 define dllexport ptr @address_f32() local_unnamed_addr #0 {
   %p = load ptr, ptr @cache_f32, align 8
   ret ptr %p
 }
 
-attributes #0 = { mustprogress nofree norecurse nosync nounwind willreturn memory(read, argmem: none, inaccessiblemem: none) }
-attributes #1 = { mustprogress nofree norecurse nounwind willreturn memory(readwrite, inaccessiblemem: none) }
+attributes #0 = { mustprogress nofree norecurse nosync nounwind willreturn memory(read, argmem: none, inaccessiblemem: none, target_mem: none) }
+attributes #1 = { mustprogress norecurse nounwind willreturn memory(readwrite, inaccessiblemem: none, target_mem: none) }

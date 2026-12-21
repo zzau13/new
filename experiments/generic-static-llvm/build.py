@@ -1,11 +1,18 @@
-"""Verify the model with the LLVM 19 C API, optimize and emit PIC assembly."""
+"""Verify the model with the LLVM C API, optimize and emit PIC assembly."""
 import ctypes as C
 import os
 from pathlib import Path
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-LLVM = C.CDLL(os.getenv("LIBLLVM", "libLLVM.so.19.1"))
+library = os.getenv("LIBLLVM") or os.getenv("LLVM_LIBRARY")
+if not library:
+    # Standalone runs use the same Rust toolchain as the repository runner.
+    sys.path.insert(0, str(ROOT.parents[1]))
+    import rust_llvm
+    library = rust_llvm.settings()["LIBLLVM"]
+LLVM = C.CDLL(library)
 P, B, I = C.c_void_p, C.c_char_p, C.c_int
 PP, PB = C.POINTER(P), C.POINTER(B)
 ref = C.byref

@@ -4,14 +4,14 @@ Can two independently loaded plugins reproduce the [pre-RFC example](../../PRE-R
 
 ## Run
 
-Use stable Rust with Cargo, Clang and the native linker. On Windows x64, run in a Visual Studio developer shell with `clang` and `link.exe` on `PATH`. From this directory run
+CI uses Rust nightly and sets `RUST_LLVM_BIN` to the directory containing its `opt` and `llc` tools. See the [toolchain setup](../../README.md#reproduce-the-linux-runs). A local build without this variable uses Clang to compile the IR and also works on stable Rust. On Windows x64, use a Visual Studio developer shell with `link.exe` on `PATH`. From this directory run
 
 ```sh
 cargo run --locked
 cargo test --locked
 ```
 
-Either command builds and checks the plugins. From the repository root on Linux, `python3 -B run.py --suite libloading-llvm --check-recorded` also compares stdout with [results.txt](results.txt). The recording used Linux x86-64, glibc 2.44, Clang 23.1.7, GNU ld 2.47, Rust 1.100.1 and libloading 0.9.1.
+Either command builds and checks the plugins. From the repository root on Linux, `python3 -B run.py --suite libloading-llvm --check-recorded` also compares stdout with [results.txt](results.txt). The recording used Rust `nightly-2026-12-15` with LLVM 23.1.7, libloading 0.9.1, Linux x86-64, glibc 2.44 and GNU ld 2.47.
 
 ## What the host checks
 

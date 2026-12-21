@@ -1,6 +1,6 @@
 # LLVM IR for one static per specialization
 
-This package models the code a compiler could emit **after** determining the identity and owner of each cell. The input IR is handwritten. LLVM 19.1.7 verified and optimized the modules and generated the assembly. The Rust feature is still a proposal.
+This package models the code a compiler could emit **after** determining the identity and owner of each cell. The input IR is handwritten. LLVM 23.1.7 from Rust `nightly-2026-12-15` verified and optimized the modules and generated the assembly. The Rust feature is still a proposal.
 
 ## Quick reading
 
@@ -48,7 +48,7 @@ The count refers to obtaining the address. The atomic operation on the counter e
 
 ## Reproduction
 
-Test environment with Python 3, Linux x86-64, glibc 2.41, GCC and G++ 14.2, GNU binutils 2.44, LLVM 19.1.7 with X86 and AArch64 backends. `LIBLLVM` can be set to the path of the LLVM 19 library if its name differs from `libLLVM.so.19.1`.
+Follow the [Linux setup](../../README.md#reproduce-the-linux-runs) and run `python3 -B run.py --suite generic-static-llvm` from the repository root. The recorded run used glibc 2.44, GCC 16.2.1 and GNU binutils 2.47. To regenerate the files in this directory directly, set `LIBLLVM` to the shared library in `rustc --print target-libdir` and run
 
 ```sh
 python3 -B build.py
@@ -57,11 +57,11 @@ python3 -B test_linux.py
 
 The first command regenerates the optimized files and the assembly for the three targets. The second repeats compilation, links, and runs the native tests on Linux. It requires `gcc`, `g++`, and `objcopy`. Objects and executables are created in a temporary folder. The checked results are in `results.txt`.
 
-The tests compare addresses, key independence, modular arithmetic, and rejection of a double owner in the same link. The tagged interface is also run from the C++ host with two modules and two threads, first with ordinary loading and then with two glibc namespaces. The archived results for Windows and macOS correspond to code generation. CI also runs `python -B test_native.py` on Windows x64 and macOS arm64. This test uses Clang and the native linker to load and check the libraries for each platform. No rustc modification has been implemented.
+The tests compare addresses, key independence, modular arithmetic, and rejection of a double owner in the same link. The tagged interface is also run from the C++ host with two modules and two threads, first with ordinary loading and then with two glibc namespaces. The archived results for Windows and macOS correspond to code generation. CI also runs `python -B test_native.py` on Windows x64 and macOS arm64. It sets `RUST_LLVM_BIN` to use Rust nightly's `opt` and `llc` before linking the libraries with the native linker. Local runs without this variable compile IR with Clang. No rustc modification has been implemented.
 
 ## References
 
-- [LLVM 19 LangRef, atomicrmw](https://releases.llvm.org/19.1.0/docs/LangRef.html#atomicrmw-instruction)
-- [LLVM 19 LangRef, DLL storage classes](https://releases.llvm.org/19.1.0/docs/LangRef.html#dll-storage-classes)
+- [LLVM LangRef, atomicrmw](https://llvm.org/docs/LangRef.html#atomicrmw-instruction)
+- [LLVM LangRef, DLL storage classes](https://llvm.org/docs/LangRef.html#dll-storage-classes)
 - [LLVM, atomic instructions](https://llvm.org/docs/Atomics.html)
 - [Rust Reference, statics in generic scopes](https://doc.rust-lang.org/reference/items/static-items.html#statics--generics)

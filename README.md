@@ -16,11 +16,13 @@ If you only have an idea or a surprising result, [open an issue](https://github.
 
 ## Continuous integration
 
-[GitHub Actions](.github/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. The four jobs run independently. Each desktop job checks stable Rust, including one run-pass binary, five expected compiler errors and a Rust host that loads LLVM plugins with `libloading`.
+[GitHub Actions](.github/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. It also checks the [Rust nightly manifest](https://static.rust-lang.org/dist/channel-rust-nightly.toml) at 04:17 and 16:17 UTC. The first scheduled check to see a new nightly date starts the four test jobs. A cache entry for that date skips repeat scheduled tests. Pushes, pull requests and manual runs always run the tests.
+
+All four jobs install the same dated `nightly-YYYY-MM-DD`. Each desktop job checks ordinary statics, five expected compiler errors and a Rust host that loads LLVM plugins with `libloading`. The [LLVM setup](rust_llvm.py) checks that `opt`, `llc` and the Linux shared library from `llvm-tools-preview` match the LLVM version reported by `rustc -vV`. These tools compile the handwritten IR. The C++ and linker comparisons still use the platform toolchains.
 
 | Target | Tests |
 | --- | --- |
-| Linux x86-64 | All seven Linux suites, including the ELF loader, glibc namespaces, GNU linkage and LLVM 19 |
+| Linux x86-64 | All seven Linux suites, including the ELF loader, glibc namespaces, GNU linkage and nightly Rust's LLVM |
 | Windows x64 | MSVC host and DLLs, plus native PE/COFF execution of the LLVM models |
 | macOS arm64 | Apple Clang host and dynamic libraries, plus native Mach-O execution of the LLVM models |
 | [Cortex-M3](experiments/cortex-m3/) | Bare-metal Rust and C++ on QEMU, booted twice with opposite object orders |
@@ -29,18 +31,23 @@ On Windows and macOS, the native LLVM tests compare two users in one image, two 
 
 ## Reproduce the Linux runs
 
-The original six suites were recorded on Linux x86-64, glibc 2.41, GCC 14.2, GNU binutils 2.44 and LLVM 19.1.7. Use Python 3, GCC and G++ with C++20 and LTO support, GNU binutils, `getconf` and the LLVM 19 shared library with X86 and AArch64 targets. The runner uses only the Python standard library. If necessary, set `LIBLLVM` to the absolute path of the library. The [libloading experiment](experiments/libloading-llvm/) also needs stable Rust, Cargo and Clang.
+Use Python 3, GCC and G++ with C++20 and LTO support, GNU binutils, `getconf`, Clang and rustup. Run the following from the repository root to use the recorded nightly. Set `RUSTUP_TOOLCHAIN=nightly` for the latest build.
 
 ```sh
+export RUSTUP_TOOLCHAIN=nightly-2026-12-15
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
 python3 -B run.py
 python3 -B run.py --suite elf-plugin-statics
 python3 -B run.py --suite libloading-llvm
-python3 -B run.py --check-recorded
 ```
 
-The first command runs all seven suites in temporary directories. Use `--suite` to select one experiment. The last command also compares the output logs, CSV, symbol listings, loader trace, optimized IR and assembly with the recorded files. Toolchain versions and loader settings can change these comparisons. Some tests pass by reproducing a failure, such as a split counter or an invalid LLVM initializer.
+The runner finds LLVM in the selected Rust toolchain. It runs all seven suites in temporary directories or selects one with `--suite`. Some tests pass by reproducing a failure, such as a split counter or an invalid LLVM initializer.
 
 ## Experiments and recorded results
+
+**All seven Linux suites passed with Rust `nightly-2026-12-15` and its bundled LLVM 23.1.7.** The run used `rustc 1.102.0-nightly` (`995a63205`) on Arch Linux x86-64 with glibc 2.44, GCC 16.2.1 and GNU binutils 2.47.
+
+LLVM verified five modules per target before and after optimization for Linux x86-64, Windows x64 and macOS arm64. On Linux, the Rust host loaded two plugins with `libloading` and ran the four calls from the pre-RFC. Private counters returned `[0, 0, 0, 0]`. With a shared Rust registry the same calls returned **`[0, 1, 0, 0]`**, with zero resolver calls during increments.
 
 | Experiment | What it checks | Evidence |
 | --- | --- | --- |
@@ -56,13 +63,13 @@ The first command runs all seven suites in temporary directories. Use `--suite` 
 
 In the base namespace, 32 plugins loaded with `dlopen` and `RTLD_LOCAL` shared one counter with GCC's GNU unique binding. Hidden definitions produced 32 counters. Across two separate `dlmopen` namespaces, only the variant given pointers by the executable shared a counter. The host resolved the keys during setup and received zero calls during increments. This measures call counts, not latency.
 
-Two simultaneous processes each created 15 extra namespaces with a minimal library. Libraries depending on libc reached 12 with the default static TLS budget on this machine. The tests use extra namespaces to study isolation. Ordinary loading of the 32 plugins used the initial namespace alone.
+Two simultaneous processes each created 15 extra namespaces with a minimal library. Libraries depending on libc reached 13 with the default static TLS budget on this machine. The tests use extra namespaces to study isolation. Ordinary loading of the 32 plugins used the initial namespace alone.
 
 A shared counter can outlive a plugin when the host owns it. A cached function pointer into unloaded code would still be unsafe. The experiments assume agreed keys and compatible layouts. They leave Rust type identity, lifetime equivalence and safe unloading of arbitrary Rust values open.
 
 ## Reproduce the desktop checks
 
-The archived results above cover native execution on Linux only. For the other platforms, use the job logs for the commit being tested. Run the following commands on Windows x64 or macOS arm64 with Python 3, stable Rust, a C++20 compiler supporting `std::atomic_ref` and Clang. Use an x64 Visual Studio developer shell on Windows. The Rust checks also work on Linux.
+The archived results above cover native execution on Linux only. For the other platforms, use the job logs for the commit being tested. Run the following commands on Windows x64 or macOS arm64 with Python 3, Rust nightly, a C++20 compiler supporting `std::atomic_ref` and Clang. Use an x64 Visual Studio developer shell on Windows. Set `RUST_LLVM_BIN` to the `bin` directory next to `rustc --print target-libdir` to use Rust's LLVM tools as in CI. Without it, the desktop drivers use Clang to compile IR.
 
 ```sh
 python -B experiments/per-monomorphization-probes/rust_tests.py

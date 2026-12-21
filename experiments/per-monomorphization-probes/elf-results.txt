@@ -1,5 +1,5 @@
-LLVM 19.1.7
-GNU ld (GNU Binutils for Debian) 2.44
+LLVM 23.1.7
+GNU ld (GNU Binutils) 2.47
 linkonce_odr eliminated, external caller failed to link as expected
 weak_odr retained, external caller linked
 16 users, two keys, one allocation per key passed lib0.a lib1.a

@@ -2,7 +2,7 @@
 
 **No.** In this test, 32 independently built ELF plugins loaded through `dlopen` in the initial namespace. They shared a counter with GCC's default GNU unique binding. The same setup with hidden definitions produced 32 counters. When two plugins used different namespaces, only the variant given storage by the executable shared its counter.
 
-These are measurements of one Linux x86-64 system with glibc 2.41, GCC 14.2.0 and GNU ld 2.44. The probe tests C++17 and ELF loading. It implements neither Rust type identity nor the proposed Rust attribute. An LLM helped design, write, run and document these experiments.
+These are measurements of one Linux x86-64 system with glibc 2.44, GCC 16.2.1 and GNU ld 2.47. The probe tests C++17 and ELF loading. It implements neither Rust type identity nor the proposed Rust attribute. An LLM helped design, write, run and document these experiments.
 
 ## Reproduce
 
@@ -54,10 +54,10 @@ Two independent child processes opened the same minimal shared object repeatedly
 | Dependencies of probe | Extra namespaces with default settings | Extra with glibc.rtld.nns=16 |
 |---|---:|---:|
 | No DT_NEEDED entries | 15 in each of two concurrent processes | Not measured |
-| libc | 12 | 15 |
-| libstdc++ and libc | 12 | 15 |
+| libc | 13 | 15 |
+| libstdc++ and libc | 13 | 15 |
 
-The two 12-namespace runs failed when the loader exhausted static thread-local storage. The default `glibc.rtld.nns` value of 4 helps size the static TLS reserve. It does not impose a hard stop at 4 in this build. The 15-namespace runs exhausted the namespace table. Available capacity varies with the loader and dependencies. See `results.txt` for the exact errors.
+The two 13-namespace runs failed when the loader exhausted static thread-local storage. The default `glibc.rtld.nns` value of 4 helps size the static TLS reserve. It does not impose a hard stop at 4 in this build. The 15-namespace runs exhausted the namespace table. Available capacity varies with the loader and dependencies. See `results.txt` for the exact errors.
 
 ## GCC, Clang and four ELF linkers
 
