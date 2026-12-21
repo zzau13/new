@@ -1,13 +1,13 @@
-# LLVM IR para un static por especialización
+# LLVM IR for one static per specialization
 
-Este paquete modela el código que podría emitir un compilador **después** de determinar la identidad y el propietario de cada celda. El IR de entrada se ha escrito a mano. LLVM 19.1.7 verificó y optimizó los módulos y generó el ensamblador. La característica de Rust sigue siendo una propuesta.
+This package models the code a compiler could emit **after** determining the identity and owner of each cell. The input IR is handwritten. LLVM 19.1.7 verified and optimized the modules and generated the assembly. The Rust feature is still a proposal.
 
-## Lectura rápida
+## Quick reading
 
-Empieza con `linux-x86_64/local_user.ll` y `linux-x86_64/plugin.ll`. Compara las funciones `increment_u32` en los correspondientes archivos `.s`. Las entradas usan una ABI de prueba compatible con el host en C++. Los nombres son ilustrativos.
+Start with `linux-x86_64/local_user.ll` and `linux-x86_64/plugin.ll`. Compare the `increment_u32` functions in the corresponding `.s` files. The inputs use a test ABI compatible with the C++ host. The names are illustrative.
 
 ```rust
-// Sintaxis propuesta para ilustrar la operación en targets de 64 bits.
+// Proposed syntax to illustrate the operation on 64-bit targets.
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn counter<T>() -> usize {
@@ -17,51 +17,51 @@ fn counter<T>() -> usize {
 }
 ```
 
-Las claves `u32` y `f32` corresponden a dos valores de `T`. El dato almacenado es un entero de 64 bits en ambos casos. `atomicrmw add ... monotonic` devuelve el valor anterior. El `add` que le sigue devuelve el nuevo valor con aritmética modular. No se han usado `nsw` ni `nuw`.
+The `u32` and `f32` keys correspond to two values of `T`. The stored data is a 64-bit integer in both cases. `atomicrmw add ... monotonic` returns the previous value. The `add` that follows returns the new value with modular arithmetic. Neither `nsw` nor `nuw` has been used.
 
-## Variantes
+## Variants
 
-| Entrada | Qué representa |
+| Input | What it represents |
 |---|---|
-| `local_owner.ll` | Una unidad de generación de código define las dos celdas mediante símbolos fuertes. |
-| `local_user.ll` | Otra unidad de la misma imagen hace referencia a esas definiciones. Se usa `hidden` en ELF y Mach-O y `dso_local` en COFF. |
-| `shared_owner.ll` | Una biblioteca compartida proporciona los símbolos de datos. En Windows se usa `dllexport`. |
-| `shared_user.ll` | El consumidor importa los datos del proveedor. En Windows se usa `dllimport`. La prueba ELF elige un único proveedor con el mismo SONAME para los dos clientes. |
-| `plugin.ll` | Cada plugin conserva dos punteros internos y los enlaza en `bind_slots` antes de publicarse. Puede usar un host de claves cerradas o un host con registro abierto. |
+| `local_owner.ll` | A code-generation unit defines the two cells via strong symbols. |
+| `local_user.ll` | Another unit in the same image references those definitions. `hidden` is used on ELF and Mach-O and `dso_local` on COFF. |
+| `shared_owner.ll` | A shared library provides the data symbols. On Windows, `dllexport` is used. |
+| `shared_user.ll` | The consumer imports the data from the provider. On Windows, `dllimport` is used. The ELF test chooses a single provider with the same SONAME for both clients. |
+| `plugin.ll` | Each plugin keeps two internal pointers and binds them in `bind_slots` before being published. It can use a closed-key host or a host with open registration. |
 
-Para cada entrada hay un archivo `.opt.ll` posterior a `default<O2>` y un archivo `.s` con ensamblador PIC. El ensamblador corresponde a la generación de objetos previa al enlace. El enlazador aún podría relajar algunos accesos.
+For each input there is a `.opt.ll` file after `default<O2>` and a `.s` file with PIC assembly. The assembly corresponds to object generation before linking. The linker could still relax some accesses.
 
-| Target | Acceso local | Datos importados | Puntero instalado |
+| Target | Local access | Imported data | Installed pointer |
 |---|---|---|---|
-| Linux x86-64 | Operando relativo a RIP | `movq` desde GOT | `movq` desde la caché |
-| Windows x86-64 | Operando relativo a RIP | `movq` desde `__imp_…` | `movq` desde la caché |
-| macOS arm64, Apple M1 | `adrp` y `add` | `adrp` y `ldr` desde GOT | `adrp` y `ldr` desde la caché |
+| Linux x86-64 | RIP-relative operand | `movq` from GOT | `movq` from cache |
+| Windows x86-64 | RIP-relative operand | `movq` from `__imp_…` | `movq` from cache |
+| macOS arm64, Apple M1 | `adrp` and `add` | `adrp` and `ldr` from GOT | `adrp` and `ldr` from cache |
 
-El recuento se refiere a obtener la dirección. La operación atómica sobre el contador existe en los tres casos. La tabla describe estas compilaciones, sin asumir un número fijo de ciclos.
+The count refers to obtaining the address. The atomic operation on the counter exists in all three cases. The table describes these builds, without assuming a fixed number of cycles.
 
-## Cómo interpretar las funciones del plugin
+## How to interpret the plugin functions
 
-- `bind_slots` acepta un resolvedor del host. Verifica las dos direcciones y rechaza un segundo enlace. El ejemplo presupone instalación serializada, sin reentrada y con publicación sincronizada antes del uso. Los punteros permanecen estables durante todo el acceso de los trabajadores.
-- `increment(tag)` conserva la interfaz con selección de tipo y comprobación de puntero del prototipo C++ anterior. `address_of(tag)` sirve para comprobar identidad.
-- `increment_u32()` e `increment_f32()` representan las funciones especializadas. **Solo se pueden llamar después de enlazar el plugin correctamente.** La selección se hizo al compilar. El host conserva la memoria y ningún hilo cambia los punteros tras la instalación. Una instalación concurrente requeriría su propio protocolo de publicación.
-- Las etiquetas pequeñas son parte de la prueba. En un compilador real habría que verificar la clave completa, la compatibilidad de tipos e inicializadores, el propietario y las relocalizaciones de referencias constantes. La identidad entre bibliotecas independientes que no participan en el protocolo queda fuera de esta prueba.
+- `bind_slots` accepts a host resolver. It verifies the two addresses and rejects a second binding. The example assumes serialized installation, no reentrancy, and synchronized publication before use. The pointers remain stable throughout worker access.
+- `increment(tag)` preserves the interface with type selection and pointer checking from the previous C++ prototype. `address_of(tag)` is used to check identity.
+- `increment_u32()` and `increment_f32()` represent the specialized functions. **They can only be called after binding the plugin correctly.** The selection was made at compile time. The host retains the memory and no thread changes the pointers after installation. Concurrent installation would require its own publication protocol.
+- The small tags are part of the test. In a real compiler, the full key, type and initializer compatibility, the owner, and relocations of constant references would have to be verified. Identity between independent libraries that do not participate in the protocol is outside the scope of this test.
 
-## Reproducción
+## Reproduction
 
-Entorno de prueba con Python 3, Linux x86-64, glibc 2.41, GCC y G++ 14.2, GNU binutils 2.44, LLVM 19.1.7 con backends X86 y AArch64. Se puede definir `LIBLLVM` con la ruta de la biblioteca de LLVM 19 si su nombre difiere de `libLLVM.so.19.1`.
+Test environment with Python 3, Linux x86-64, glibc 2.41, GCC and G++ 14.2, GNU binutils 2.44, LLVM 19.1.7 with X86 and AArch64 backends. `LIBLLVM` can be set to the path of the LLVM 19 library if its name differs from `libLLVM.so.19.1`.
 
 ```sh
 python3 -B build.py
 python3 -B test_linux.py
 ```
 
-El primer comando regenera los archivos optimizados y el ensamblador de los tres targets. El segundo repite la compilación, enlaza y ejecuta las pruebas nativas en Linux. Requiere `gcc`, `g++` y `objcopy`. Los objetos y ejecutables se crean en una carpeta temporal. Los resultados comprobados están en `results.txt`.
+The first command regenerates the optimized files and the assembly for the three targets. The second repeats compilation, links, and runs the native tests on Linux. It requires `gcc`, `g++`, and `objcopy`. Objects and executables are created in a temporary folder. The checked results are in `results.txt`.
 
-Las pruebas comparan direcciones, independencia de claves, aritmética modular y rechazo del doble propietario en el mismo enlace. Se ejecuta también la interfaz con etiqueta desde el host C++ con dos módulos y dos hilos, primero con carga ordinaria y después con dos espacios de nombres de glibc. Los resultados archivados para Windows y macOS corresponden a generación de código. La CI ejecuta además `python -B test_native.py` en Windows x64 y macOS arm64. Esta prueba usa Clang y el enlazador nativo para cargar y comprobar las bibliotecas de cada plataforma. No se ha implementado una modificación de rustc.
+The tests compare addresses, key independence, modular arithmetic, and rejection of a double owner in the same link. The tagged interface is also run from the C++ host with two modules and two threads, first with ordinary loading and then with two glibc namespaces. The archived results for Windows and macOS correspond to code generation. CI also runs `python -B test_native.py` on Windows x64 and macOS arm64. This test uses Clang and the native linker to load and check the libraries for each platform. No rustc modification has been implemented.
 
-## Referencias
+## References
 
 - [LLVM 19 LangRef, atomicrmw](https://releases.llvm.org/19.1.0/docs/LangRef.html#atomicrmw-instruction)
-- [LLVM 19 LangRef, clases de almacenamiento DLL](https://releases.llvm.org/19.1.0/docs/LangRef.html#dll-storage-classes)
-- [LLVM, instrucciones atómicas](https://llvm.org/docs/Atomics.html)
-- [Rust Reference, statics en ámbitos genéricos](https://doc.rust-lang.org/reference/items/static-items.html#statics--generics)
+- [LLVM 19 LangRef, DLL storage classes](https://releases.llvm.org/19.1.0/docs/LangRef.html#dll-storage-classes)
+- [LLVM, atomic instructions](https://llvm.org/docs/Atomics.html)
+- [Rust Reference, statics in generic scopes](https://doc.rust-lang.org/reference/items/static-items.html#statics--generics)
