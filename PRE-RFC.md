@@ -8,11 +8,12 @@ I propose `#[per_monomorphization]` for local statics. The enclosing function’
 
 The guarantee covers one loaded instance of the Rust dependency graph checked together by `rustc`. Independently loaded plugins can arrange sharing through their host. **Phase 1 requires no runtime registry and no new loader namespaces.**
 
-[Join the discussion and vote on Rust Internals](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886). The four polls cover plugins, executables, prebuilt libraries and the scope of the first RFC.
+Short on time? The four polls at the end cover plugins, executables, prebuilt libraries and the scope of the first RFC.
 
-[Experiments and reproduction instructions](README.md) · [Contribute an experiment](README.md#contribute-an-experiment) · [CI results for commit `4527838`](https://github.com/zzau13/rust-generic-statics-experiments/actions/runs/50878294722)
+**You can open an issue or a PR in the following repository. I'd be happy to review it, even if you use an LLM.
+[Experiments, PR-RFC and reproduction instructions](https://github.com/zzau13/rust-generic-statics-experiments)**
 
-> I used an LLM to help research and draft this proposal and to write and run the experiments. I missed the distinction between `dlopen` and `dlmopen` when reviewing the earlier draft. Thanks to [mathstuf](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886/2) for raising the namespace limit.
+> I used an LLM to help research and draft this proposal and to write and run the experiments.
 
 ## What changes?
 
@@ -227,10 +228,4 @@ Repeat the tests with 1 and 16 codegen units, reversed link order, incremental r
 
 Related work includes [RFC issue #2130](https://github.com/rust-lang/rfcs/issues/2130), [C++ explicit instantiation](https://gcc.gnu.org/onlinedocs/gcc/Template-Instantiation.html) and [Nim’s `global` pragma](https://nim-lang.org/docs/manual.html#pragmas-global-pragma).
 
-## How to help
-
-Can you find a build you rely on that this rule would reject? Could two callers in the same Rust dependency graph still observe separate cells for one key after a successful link?
-
-I’d love to see what you try. Please [add an experiment](README.md#contribute-an-experiment) or [share a counterexample on Rust Internals](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886). Any language, toolchain or target is welcome.
-
-Thanks to everyone who has contributed so far. I’ll keep revising the draft as new cases come in.
+I’d especially welcome a small example where this rule would reject a build you rely on, or where two callers could still observe separate cells after a successful link. Thanks to everyone who has contributed so far. I’ll keep revising the draft as new cases come in.
