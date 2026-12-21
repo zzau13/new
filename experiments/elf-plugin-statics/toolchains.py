@@ -1,6 +1,7 @@
 """Compare the same relocatable objects across ELF linkers on Linux/glibc."""
 import argparse
 from pathlib import Path
+import re
 import subprocess as sp
 import tempfile
 
@@ -44,7 +45,9 @@ def trial(host, objects, linker, work):
     proc = sp.run([*driver, "-Wl,-v", *(objects / (n + ".o") for n in
                    ("main", "common", "client0", "client1")), "-o", control],
                   env=ENV, check=True, text=True, stdout=sp.PIPE, stderr=sp.STDOUT)
-    banner = next((s for s in proc.stdout.splitlines() if s.startswith(LINKERS[linker])), None)
+    # Distributions can add a prefix, for example "Ubuntu LLD 18.1.3".
+    name = re.compile(r"(?:^|\s)" + re.escape(LINKERS[linker]) + r"(?=\s|$)")
+    banner = next((s for s in proc.stdout.splitlines() if name.search(s)), None)
     require(banner, f"could not confirm {linker}: {proc.stdout}")
     print(banner)
     print("single image", capture(control))
@@ -52,9 +55,15 @@ def trial(host, objects, linker, work):
     for variant in ("default", "host"):
         folder = work / variant
         folder.mkdir()
+        # Keep libc's static TLS requirements out of the namespace capacity test.
+        flags = ["-nostdlib"] if variant == "host" else []
         for i in range(2):
-            capture(*driver, "-shared", "-Wl,--as-needed", "-Wl,-z,defs",
-                    objects / f"{variant}{i}.o", "-o", folder / f"p{i:02}.so")
+            so = folder / f"p{i:02}.so"
+            capture(*driver, "-shared", "-Wl,--as-needed", "-Wl,-z,defs", *flags,
+                    objects / f"{variant}{i}.o", "-o", so)
+            if variant == "host":
+                require("(NEEDED)" not in capture("readelf", "-d", so),
+                        "the namespace control must have no DT_NEEDED entries")
 
     def run(mode, variant="default"):
         # A fresh process prevents a prior GNU unique provider from affecting this run.
