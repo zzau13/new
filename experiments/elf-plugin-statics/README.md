@@ -55,6 +55,16 @@ Two independent child processes opened the same minimal shared object repeatedly
 
 The two 12-namespace runs failed when the loader exhausted static thread-local storage. The default `glibc.rtld.nns` value of 4 helps size the static TLS reserve. It does not impose a hard stop at 4 in this build. The 15-namespace runs exhausted the namespace table. Available capacity varies with the loader and dependencies. See `results.txt` for the exact errors.
 
+## GCC, Clang and four ELF linkers
+
+Run `python3 -B toolchains.py` in this directory with GCC, Clang, GNU binutils (BFD and gold), LLD and mold installed. For a single combination, use `python3 -B toolchains.py --compiler g++ --linker bfd`. The Linux CI log records each tool's version and the measurements.
+
+The script compiles each input once per compiler. It uses the same G++ driver and host executable for every linker. It checks the real linker banner, inspects the binding of the three counters in the input object and the output dynamic symbol table, then runs each loader scenario in a fresh process. The single-image control reuses the [diamond test](../phase-1-elf-diamond/) to check both clients and all keys.
+
+The `local`, `global` and `isolated` fields count distinct counter addresses for two plugins. The first two cases use the initial namespace. The third gives each plugin a separate namespace. The reload probe reports whether the original module remained resident.
+
+The host control checks sharing even when the plugins are isolated. A second control keeps opening namespaces until the loader refuses, retains every successful handle, then registers two plugins in the **base namespace** with ordinary `dlopen`. Both must observe the same host storage, return 0 and 1 and make zero resolver calls during increments. Namespace capacity is measured independently of the test assertion.
+
 ## References
 
 - [C++ function template specializations](https://eel.is/c++draft/temp.fct.spec.general)

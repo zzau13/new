@@ -52,6 +52,12 @@ jobs:
           test -f "$LIBLLVM"
           python -B run.py
 
+      - name: Compare GCC and Clang with BFD, gold, LLD and mold
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends clang lld mold
+          python -B experiments/elf-plugin-statics/toolchains.py
+
       - name: Run native C++ plugins and Mach-O LLVM tests
         if: runner.os == 'macOS'
         run: |

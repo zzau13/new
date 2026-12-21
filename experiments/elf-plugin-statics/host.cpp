@@ -119,7 +119,7 @@ static void reload(bool host) {
 }
 // Hold each distinct namespace open while probing the budget. The parent
 // releases both children only after both reported their live counts.
-static void capacity() {
+static void capacity(int host_plugins) {
     void *h[limit]{};
     Lmid_t ids[limit]{};
     int n=0;
@@ -139,15 +139,21 @@ static void capacity() {
     check(base && lmid(base)==LM_ID_BASE,"base dlopen failed");
     std::printf("extra=%d base_dlopen=ok reason=%s\n",n,why);
     std::fflush(stdout);
-    int input = std::getchar();
-    check(input=='x',"parent synchronization failed");
+    if (host_plugins) {
+        check(n > 0, "could not create any namespace");
+        // Keep every namespace live while registering ordinary plugins.
+        matrix("local", host_plugins, true);
+    } else {
+        int input = std::getchar();
+        check(input=='x',"parent synchronization failed");
+    }
     check(dlclose(base)==0,"base close");
     while(n) check(dlclose(h[--n])==0,"isolated close");
 }
 int main(int argc, char **argv) {
     check(argc==4, "usage: host MODE N host|direct");
     bool host = eq(argv[3],"host");
-    if (eq(argv[1],"capacity")) capacity();
+    if (eq(argv[1],"capacity")) capacity(host ? std::atoi(argv[2]) : 0);
     else if (eq(argv[1],"reload")) reload(host);
     else matrix(argv[1], std::atoi(argv[2]),host);
 }
