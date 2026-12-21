@@ -1,4 +1,4 @@
-"""Reproduce the six Linux experiments without changing the recorded evidence."""
+"""Reproduce the Linux experiments without changing the recorded evidence."""
 import argparse
 import difflib
 import os
@@ -9,13 +9,15 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent / "experiments"
+PYTHON = (sys.executable, "-B")
 SUITES = {
-    "elf-plugin-statics": "run.py",
-    "phase-1-elf-diamond": "run.py",
-    "generic-static-owner-probe": "run.py",
-    "generic-static-llvm": "test_linux.py",
-    "generic-static-edge-cases": "check.py",
-    "per-monomorphization-probes": "linkage.py",
+    "elf-plugin-statics": (*PYTHON, "run.py"),
+    "phase-1-elf-diamond": (*PYTHON, "run.py"),
+    "generic-static-owner-probe": (*PYTHON, "run.py"),
+    "generic-static-llvm": (*PYTHON, "test_linux.py"),
+    "generic-static-edge-cases": (*PYTHON, "check.py"),
+    "per-monomorphization-probes": (*PYTHON, "linkage.py"),
+    "libloading-llvm": ("cargo", "run", "--quiet", "--locked"),
 }
 
 
@@ -30,11 +32,11 @@ def generated_files(src):
 def reproduce(name, check_recorded, env):
     src = ROOT / name
     with tempfile.TemporaryDirectory() as work:
-        dst = shutil.copytree(src, Path(work) / name)
+        dst = shutil.copytree(src, Path(work) / name, ignore=shutil.ignore_patterns("target"))
         generated = generated_files(src)
         for path in generated:
             (dst / path).unlink()
-        result = subprocess.run([sys.executable, "-B", SUITES[name]], cwd=dst, env=env,
+        result = subprocess.run(SUITES[name], cwd=dst, env=env,
                                 text=True, stdout=subprocess.PIPE)
         print(result.stdout, end="", flush=True)
         result.check_returncode()

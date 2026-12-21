@@ -41,12 +41,12 @@ jobs:
       - name: Check ordinary statics and expected Rust diagnostics
         run: python -B experiments/per-monomorphization-probes/rust_tests.py
 
-      - name: Run all six Linux suites
+      - name: Run all Linux suites
         if: runner.os == 'Linux'
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libllvm19 g++ binutils
+          sudo apt-get install -y --no-install-recommends libllvm19 g++ binutils clang
           export LIBLLVM
           LIBLLVM=$(dpkg-query -L libllvm19 | awk '/\/libLLVM[-.].*so/ {print; exit}')
           test -f "$LIBLLVM"
@@ -55,17 +55,18 @@ jobs:
       - name: Compare GCC and Clang with BFD, gold, LLD and mold
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y --no-install-recommends clang lld mold
+          sudo apt-get install -y --no-install-recommends lld mold
           python -B experiments/elf-plugin-statics/toolchains.py
 
-      - name: Run native C++ plugins and Mach-O LLVM tests
+      - name: Run native C++ plugins, Mach-O LLVM tests and Rust libloading
         if: runner.os == 'macOS'
         run: |
           clang --version
           python -B experiments/generic-static-owner-probe/run.py
           python -B experiments/generic-static-llvm/test_native.py
+          cargo run --locked --manifest-path experiments/libloading-llvm/Cargo.toml
 
-      - name: Run native C++ plugins and PE/COFF LLVM tests
+      - name: Run native C++ plugins, PE/COFF LLVM tests and Rust libloading
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -78,6 +79,8 @@ jobs:
           python -B experiments/generic-static-owner-probe/run.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B experiments/generic-static-llvm/test_native.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --locked --manifest-path experiments/libloading-llvm/Cargo.toml
 
   embedded:
     name: Cortex-M3 (QEMU)

@@ -1,0 +1,6 @@
+PASS private A/B with distinct addresses returned [0, 0, 0, 0]
+PASS missing and aliased cells rejected, all slots still empty
+PASS shared A/B returned [0, 1, 0, 0]
+PASS separate registry C returned [0, 0, 0]
+PASS resolver calls during setup=9 during increments=0
+PASS reopened A with fresh binding returned [2, 1, 1]

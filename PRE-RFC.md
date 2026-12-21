@@ -163,6 +163,8 @@ The host can preallocate known cells or create them on first registration. It mu
 
 **Both plugins need the same registry instance.** A shared registry gives them `0, 1` for a fresh counter. Two private copies can give them `0, 0`. A registry cannot redirect existing private references in a prebuilt library. The experiments use agreed tags and a C interface for integer counters. [Rust’s native ABI](https://doc.rust-lang.org/reference/items/external-blocks.html#abi) gives independently built plugins no general compatibility guarantee.
 
+On Linux x86-64, a [Rust host using `libloading`](experiments/libloading-llvm/) ran the four calls from the opening example across two LLVM plugins. Private counters gave `[0, 0, 0, 0]`. Binding both plugins to the same Rust counters gave `[0, 1, 0, 0]`.
+
 On macOS, the usual [two-level namespace](https://developer.apple.com/library/archive/documentation/Porting/Conceptual/PortingUnix/compiling/compiling.html) ties an import to a specific library. A host can also find each plugin’s setup function with [`dlsym` on its handle](https://developer.apple.com/library/archive/documentation/DeveloperTools/Conceptual/DynamicLibraries/100-Articles/DynamicLibraryUsageGuidelines.html).
 
 On Windows, clients can import data from a provider DLL, subject to [restrictions on static initializers](https://learn.microsoft.com/en-us/cpp/c-language/rules-and-limitations-for-dllimport-dllexport). For explicit registration, look up the setup function with [`GetProcAddress` after `LoadLibrary` returns](https://learn.microsoft.com/en-us/windows/win32/dlls/using-run-time-dynamic-linking). Register outside [`DllMain`](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-best-practices).
