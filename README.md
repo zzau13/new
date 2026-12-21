@@ -1,6 +1,6 @@
 # Experiments for per-monomorphization statics in Rust
 
-Can two libraries agree on the address of a static for the same generic arguments? These experiments accompany the [Rust Internals pre-RFC discussion](https://internals.rust-lang.org/t/pre-rfc-opt-in-per-monomorphization-static-storage-in-generic-functions/24870). They use C++ templates and hand-written LLVM IR to test storage identity. The Rust attribute `#[per_monomorphization]` is proposed syntax.
+Can two libraries agree on the address of a static for the same generic arguments? These experiments accompany the [Rust Internals pre-RFC discussion](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886). They use C++ templates and hand-written LLVM IR to test storage identity. The Rust attribute `#[per_monomorphization]` is proposed syntax.
 
 **The shortest counterexample** is the [diamond dependency](experiments/phase-1-elf-diamond/). Two shared libraries both depend on the same `libcommon.so`. They observe 0 then 1 for an ordinary counter defined there. When each library privately instantiates the same template, both observe 0. Moving the specializations into the common provider restores 0 then 1 across all tested link orders and LTO settings.
 
