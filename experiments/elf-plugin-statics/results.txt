@@ -1,0 +1,54 @@
+Linux x86_64 glibc 2.41
+g++ (Debian 14.2.0-19) 14.2.0
+GNU ld (GNU Binutils for Debian) 2.44
+gcc       binding=UNIQUE needed=-
+stdcpp    binding=UNIQUE needed=libstdc++.so.6,libc.so.6
+weak      binding=WEAK needed=-
+hidden    binding=LOCAL needed=-
+provider  binding=- needed=libowner.so
+host      binding=- needed=-
+libc      binding=LOCAL needed=libc.so.6
+Counter symbols shown for plugin 0. Bindings checked with readelf -Ws --demangle.
+gcc       local    values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=0 hot=0
+gcc       reverse  values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=0 hot=0
+gcc       global   values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=0 hot=0
+gcc       group    values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=1 cells=1 setup=0 hot=0
+gcc       isolated values=0,0 images=2 namespaces=2 extra=2 cells=2 setup=0 hot=0
+gcc       reload   resident=1 values=0,1
+stdcpp    local    values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=0 hot=0
+stdcpp    reverse  values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=0 hot=0
+stdcpp    global   values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=0 hot=0
+stdcpp    group    values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=1 cells=1 setup=0 hot=0
+stdcpp    isolated values=0,0 images=2 namespaces=2 extra=2 cells=2 setup=0 hot=0
+stdcpp    reload   resident=1 values=0,1
+weak      local    values=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 images=32 namespaces=1 extra=0 cells=32 setup=0 hot=0
+weak      reverse  values=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 images=32 namespaces=1 extra=0 cells=32 setup=0 hot=0
+weak      global   values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=0 hot=0
+weak      group    values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=1 cells=1 setup=0 hot=0
+weak      isolated values=0,0 images=2 namespaces=2 extra=2 cells=2 setup=0 hot=0
+weak      reload   resident=0 values=0,0
+hidden    local    values=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 images=32 namespaces=1 extra=0 cells=32 setup=0 hot=0
+hidden    reverse  values=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 images=32 namespaces=1 extra=0 cells=32 setup=0 hot=0
+hidden    global   values=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 images=32 namespaces=1 extra=0 cells=32 setup=0 hot=0
+hidden    group    values=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 images=32 namespaces=1 extra=1 cells=32 setup=0 hot=0
+hidden    isolated values=0,0 images=2 namespaces=2 extra=2 cells=2 setup=0 hot=0
+hidden    reload   resident=0 values=0,0
+provider  local    values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=0 hot=0
+provider  reverse  values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=0 hot=0
+provider  global   values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=0 hot=0
+provider  group    values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=1 cells=1 setup=0 hot=0
+provider  isolated values=0,0 images=2 namespaces=2 extra=2 cells=2 setup=0 hot=0
+provider  reload   resident=0 values=0,0
+host      local    values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=96 hot=0
+host      reverse  values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=96 hot=0
+host      global   values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=0 cells=1 setup=96 hot=0
+host      group    values=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31 images=32 namespaces=1 extra=1 cells=1 setup=96 hot=0
+host      isolated values=0,1 images=2 namespaces=2 extra=2 cells=1 setup=6 hot=0
+host      reload   resident=0 values=0,1
+capacity hidden  nns=default process=1/2 extra=15 base_dlopen=ok reason=./p00.so: no more namespaces available for dlmopen(): Invalid argument
+capacity hidden  nns=default process=2/2 extra=15 base_dlopen=ok reason=./p00.so: no more namespaces available for dlmopen(): Invalid argument
+capacity libc    nns=default process=1/1 extra=12 base_dlopen=ok reason=/lib/x86_64-linux-gnu/libc.so.6: cannot allocate memory in static TLS block
+capacity libc    nns=16      process=1/1 extra=15 base_dlopen=ok reason=./p00.so: no more namespaces available for dlmopen(): Invalid argument
+capacity stdcpp  nns=default process=1/1 extra=12 base_dlopen=ok reason=/lib/x86_64-linux-gnu/libc.so.6: cannot allocate memory in static TLS block
+capacity stdcpp  nns=16      process=1/1 extra=15 base_dlopen=ok reason=./p00.so: no more namespaces available for dlmopen(): Invalid argument
+PASS: handle, namespace, address, key separation and increment checks.

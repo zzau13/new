@@ -1,0 +1,39 @@
+--- gcc/p00.so ---
+6: 0000000000004010     8 OBJECT  UNIQUE DEFAULT   19 counter<unsigned int, 8u>()::value
+9: 0000000000004018     8 OBJECT  UNIQUE DEFAULT   19 counter<float, 4u>()::value
+10: 0000000000004020     8 OBJECT  UNIQUE DEFAULT   19 counter<unsigned int, 4u>()::value
+22: 0000000000004018     8 OBJECT  UNIQUE DEFAULT   19 counter<float, 4u>()::value
+27: 0000000000004020     8 OBJECT  UNIQUE DEFAULT   19 counter<unsigned int, 4u>()::value
+28: 0000000000004010     8 OBJECT  UNIQUE DEFAULT   19 counter<unsigned int, 8u>()::value
+--- stdcpp/p00.so ---
+8: 0000000000004020     8 OBJECT  UNIQUE DEFAULT   22 counter<unsigned int, 8u>()::value
+11: 0000000000004028     8 OBJECT  UNIQUE DEFAULT   22 counter<float, 4u>()::value
+12: 0000000000004030     8 OBJECT  UNIQUE DEFAULT   22 counter<unsigned int, 4u>()::value
+23: 0000000000004028     8 OBJECT  UNIQUE DEFAULT   22 counter<float, 4u>()::value
+24: 0000000000004030     8 OBJECT  UNIQUE DEFAULT   22 counter<unsigned int, 4u>()::value
+31: 0000000000004020     8 OBJECT  UNIQUE DEFAULT   22 counter<unsigned int, 8u>()::value
+0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]
+0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+--- weak/p00.so ---
+6: 0000000000004010     8 OBJECT  WEAK   DEFAULT   19 counter<unsigned int, 8u>()::value
+9: 0000000000004018     8 OBJECT  WEAK   DEFAULT   19 counter<float, 4u>()::value
+10: 0000000000004020     8 OBJECT  WEAK   DEFAULT   19 counter<unsigned int, 4u>()::value
+22: 0000000000004018     8 OBJECT  WEAK   DEFAULT   19 counter<float, 4u>()::value
+27: 0000000000004020     8 OBJECT  WEAK   DEFAULT   19 counter<unsigned int, 4u>()::value
+28: 0000000000004010     8 OBJECT  WEAK   DEFAULT   19 counter<unsigned int, 8u>()::value
+--- hidden/p00.so ---
+17: 0000000000004018     8 OBJECT  LOCAL  DEFAULT   19 counter<float, 4u>()::value
+21: 0000000000004020     8 OBJECT  LOCAL  DEFAULT   19 counter<unsigned int, 4u>()::value
+22: 0000000000004010     8 OBJECT  LOCAL  DEFAULT   19 counter<unsigned int, 8u>()::value
+--- provider/p00.so ---
+0x0000000000000001 (NEEDED)             Shared library: [libowner.so]
+--- host/p00.so ---
+--- libc/p00.so ---
+14: 0000000000004018     8 OBJECT  LOCAL  DEFAULT   22 counter<unsigned int, 8u>()::value
+15: 0000000000004028     8 OBJECT  LOCAL  DEFAULT   22 counter<unsigned int, 4u>()::value
+22: 0000000000004020     8 OBJECT  LOCAL  DEFAULT   22 counter<float, 4u>()::value
+0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+--- provider/libowner.so ---
+17: 0000000000004018     8 OBJECT  LOCAL  DEFAULT   19 counter<float, 4u>()::value
+21: 0000000000004020     8 OBJECT  LOCAL  DEFAULT   19 counter<unsigned int, 4u>()::value
+22: 0000000000004010     8 OBJECT  LOCAL  DEFAULT   19 counter<unsigned int, 8u>()::value

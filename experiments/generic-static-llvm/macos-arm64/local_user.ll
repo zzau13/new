@@ -1,0 +1,27 @@
+; Handwritten LLVM IR model. Names and numeric tags are illustrative.
+; All targets use 64-bit counters, even when the specialization key is u32 or f32.
+target triple = "arm64-apple-macosx14.0.0"
+
+; Another codegen unit in the same image.
+@COUNT_u32 = external hidden global i64, align 8
+@COUNT_f32 = external hidden global i64, align 8
+
+define i64 @increment_u32() {
+  %old = atomicrmw add ptr @COUNT_u32, i64 1 monotonic, align 8
+  %new = add i64 %old, 1
+  ret i64 %new
+}
+
+define ptr @address_u32() {
+  ret ptr @COUNT_u32
+}
+
+define i64 @increment_f32() {
+  %old = atomicrmw add ptr @COUNT_f32, i64 1 monotonic, align 8
+  %new = add i64 %old, 1
+  ret i64 %new
+}
+
+define ptr @address_f32() {
+  ret ptr @COUNT_f32
+}

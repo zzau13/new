@@ -1,0 +1,34 @@
+; ModuleID = 'shared_user.ll'
+source_filename = "shared_user.ll"
+target datalayout = "e-m:o-i64:64-i128:128-n32:64-S128-Fn32"
+target triple = "arm64-apple-macosx14.0.0"
+
+@COUNT_u32 = external global i64, align 8
+@COUNT_f32 = external global i64, align 8
+
+; Function Attrs: mustprogress nofree norecurse nounwind willreturn memory(readwrite, argmem: none, inaccessiblemem: none)
+define i64 @increment_u32() local_unnamed_addr #0 {
+  %old = atomicrmw add ptr @COUNT_u32, i64 1 monotonic, align 8
+  %new = add i64 %old, 1
+  ret i64 %new
+}
+
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none)
+define noundef nonnull ptr @address_u32() local_unnamed_addr #1 {
+  ret ptr @COUNT_u32
+}
+
+; Function Attrs: mustprogress nofree norecurse nounwind willreturn memory(readwrite, argmem: none, inaccessiblemem: none)
+define i64 @increment_f32() local_unnamed_addr #0 {
+  %old = atomicrmw add ptr @COUNT_f32, i64 1 monotonic, align 8
+  %new = add i64 %old, 1
+  ret i64 %new
+}
+
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none)
+define noundef nonnull ptr @address_f32() local_unnamed_addr #1 {
+  ret ptr @COUNT_f32
+}
+
+attributes #0 = { mustprogress nofree norecurse nounwind willreturn memory(readwrite, argmem: none, inaccessiblemem: none) }
+attributes #1 = { mustprogress nofree norecurse nosync nounwind willreturn memory(none) }

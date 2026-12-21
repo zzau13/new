@@ -1,0 +1,19 @@
+LLVM 19.1.7
+GNU ld (GNU Binutils for Debian) 2.44
+linkonce_odr eliminated, external caller failed to link as expected
+weak_odr retained, external caller linked
+16 users, two keys, one allocation per key passed lib0.a lib1.a
+16 users, two keys, one allocation per key passed lib1.a lib0.a
+16 users, two keys, one allocation per key passed -Wl,--whole-archive lib0.a lib1.a -Wl,--no-whole-archive
+Separate hidden storage in two ELF shared objects passed
+Mach-O assembly only
+    leaq	_cell(%rip), %rax
+    .private_extern	_cell
+    .globl	_cell
+    .weak_definition	_cell
+    _cell:
+COFF assembly only
+    leaq	cell(%rip), %rax
+    .section	.bss,"bw",discard,cell
+    .globl	cell
+    cell:

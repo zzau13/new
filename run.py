@@ -1,0 +1,86 @@
+"""Reproduce the six Linux experiments without changing the recorded evidence."""
+import argparse
+import difflib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent / "experiments"
+SUITES = {
+    "elf-plugin-statics": "run.py",
+    "phase-1-elf-diamond": "run.py",
+    "generic-static-owner-probe": "run.py",
+    "generic-static-llvm": "test_linux.py",
+    "generic-static-edge-cases": "check.py",
+    "per-monomorphization-probes": "linkage.py",
+}
+
+
+def generated_files(src):
+    if src.name == "elf-plugin-statics":
+        return [Path(name) for name in ("matrix.csv", "symbols.txt", "loader-trace.txt")]
+    if src.name == "generic-static-llvm":
+        return sorted(p.relative_to(src) for glob in ("*/*.s", "*/*.opt.ll") for p in src.glob(glob))
+    return []
+
+
+def reproduce(name, check_recorded, env):
+    src = ROOT / name
+    with tempfile.TemporaryDirectory() as work:
+        dst = shutil.copytree(src, Path(work) / name)
+        generated = generated_files(src)
+        for path in generated:
+            (dst / path).unlink()
+        result = subprocess.run([sys.executable, "-B", SUITES[name]], cwd=dst, env=env,
+                                text=True, stdout=subprocess.PIPE)
+        print(result.stdout, end="", flush=True)
+        result.check_returncode()
+        if not check_recorded:
+            return True
+
+        log = "elf-results.txt" if name == "per-monomorphization-probes" else "results.txt"
+        expected = (src / log).read_text()
+        if name == "generic-static-owner-probe":
+            # The original run recorded the machine details separately.
+            expected = expected[expected.index("Manifest: closed"):]
+        diff = list(difflib.unified_diff(expected.splitlines(), result.stdout.splitlines(),
+                                         fromfile=log, tofile="new run"))
+        if diff:
+            print("\n".join(diff))
+        changed = [p for p in generated if not (dst / p).is_file()
+                   or (src / p).read_bytes() != (dst / p).read_bytes()]
+        for path in changed:
+            print(f"Generated file differs or is missing: {path}")
+        return not diff and not changed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-recorded", action="store_true",
+                        help="also compare logs and generated files with this checkout")
+    parser.add_argument("--suite", choices=SUITES, help="run only this experiment")
+    args = parser.parse_args()
+    env = os.environ.copy()
+    env.pop("PYTHONOPTIMIZE", None)  # Keep the probes' assertions enabled.
+    env["LC_ALL"] = "C"
+    for var, other in (("LIBLLVM", "LLVM_LIBRARY"), ("LLVM_LIBRARY", "LIBLLVM")):
+        if other in env:
+            env.setdefault(var, env[other])
+    selected = [args.suite] if args.suite else list(SUITES)
+    mismatches = []
+    for name in selected:
+        print(f"\n=== {name} ===", flush=True)
+        if not reproduce(name, args.check_recorded, env):
+            mismatches.append(name)
+    if mismatches:
+        sys.exit("Recorded output differs for " + ", ".join(mismatches))
+    print(f"\nPassed {len(selected)} Linux experiment(s).")
+    if args.check_recorded:
+        print("Logs and regenerated files match the recorded results.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,14 @@
+Linux x86_64
+glibc 2.41
+c++ (Debian 14.2.0-19) 14.2.0
+Python 3.12.16
+Manifest: closed
+Ordinary loading
+PASS namespaces=0,0 u32=200002 f32=1 hot_resolutions=0
+Two isolated glibc namespaces
+PASS namespaces=1,2 u32=200002 f32=1 hot_resolutions=0
+Manifest: open
+Ordinary loading
+PASS namespaces=0,0 u32=200002 f32=1 hot_resolutions=0
+Two isolated glibc namespaces
+PASS namespaces=1,2 u32=200002 f32=1 hot_resolutions=0
