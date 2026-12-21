@@ -1,8 +1,18 @@
 # Experiments for per-monomorphization statics in Rust
 
-Can two libraries agree on the address of a static for the same generic arguments? These experiments accompany the [Rust Internals pre-RFC discussion](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886). They use C++ templates and hand-written LLVM IR to test storage identity. The Rust attribute `#[per_monomorphization]` is proposed syntax.
+Can two libraries agree on the address of a static for the same generic arguments? The [Phase 1 pre-RFC](PRE-RFC.md) describes when Rust should guarantee a single storage cell. You can [join the discussion and vote in the four polls on Rust Internals](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886).
+
+These experiments use C++ templates and hand-written LLVM IR to test storage identity. The Rust attribute `#[per_monomorphization]` is proposed syntax.
 
 **The shortest counterexample** is the [diamond dependency](experiments/phase-1-elf-diamond/). Two shared libraries both depend on the same `libcommon.so`. They observe 0 then 1 for an ordinary counter defined there. When each library privately instantiates the same template, both observe 0. Moving the specializations into the common provider restores 0 then 1 across all tested link orders and LTO settings.
+
+## Contribute an experiment
+
+Have a question the current tests miss? **You’re welcome to add any experiment that explores the proposal.** Try a different linker, reproduce a result on another target, or show where the proposed rules break down. A counterexample or a failed attempt is useful too.
+
+Open a pull request with a new folder under [`experiments/`](experiments/) or extend an existing test. Include the question you tested, the platform and toolchain, the commands to run it, and what you expected and observed. A small, self-contained example is enough.
+
+If you only have an idea or a surprising result, [open an issue](https://github.com/zzau13/rust-generic-statics-experiments/issues/new). You can also share the output of an existing test on your platform.
 
 ## Continuous integration
 
