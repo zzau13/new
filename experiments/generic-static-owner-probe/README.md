@@ -12,7 +12,7 @@ Ejecuta desde esta carpeta con Python 3 y un compilador C++20 que implemente `st
 python3 run.py
 ```
 
-En Windows se ha previsto `py run.py` desde una consola de desarrollo x64 de MSVC. El script usa `c++` en Linux y macOS y `cl` en Windows. Puedes elegir otro ejecutable compatible mediante `CXX`. Compila en un directorio temporal y lo elimina al terminar. Las rutas de macOS y Windows están pendientes de validación nativa.
+En Windows se ha previsto `py run.py` desde una consola de desarrollo x64 de MSVC. El script usa `c++` en Linux y macOS y `cl` en Windows. Puedes elegir otro ejecutable compatible mediante `CXX`. Compila en un directorio temporal y lo elimina al terminar. La CI ejecuta ambas variantes en Linux, macOS y Windows. Los registros originales corresponden a Linux.
 
 ## Qué comprueba
 

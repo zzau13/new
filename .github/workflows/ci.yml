@@ -1,0 +1,90 @@
+name: Static storage experiments
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: stable
+  PYTHONUTF8: '1'
+
+jobs:
+  native:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux x86-64
+            runner: ubuntu-24.04
+          - platform: Windows x64
+            runner: windows-2025
+          - platform: macOS arm64
+            runner: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - name: Check ordinary statics and expected Rust diagnostics
+        run: python -B experiments/per-monomorphization-probes/rust_tests.py
+
+      - name: Run all six Linux suites
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libllvm19 g++ binutils
+          export LIBLLVM
+          LIBLLVM=$(dpkg-query -L libllvm19 | awk '/\/libLLVM[-.].*so/ {print; exit}')
+          test -f "$LIBLLVM"
+          python -B run.py
+
+      - name: Run native C++ plugins and Mach-O LLVM tests
+        if: runner.os == 'macOS'
+        run: |
+          clang --version
+          python -B experiments/generic-static-owner-probe/run.py
+          python -B experiments/generic-static-llvm/test_native.py
+
+      - name: Run native C++ plugins and PE/COFF LLVM tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC x64 tools not found' }
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $env:PATH = "$vs\VC\Tools\Llvm\x64\bin;$env:PATH"
+          clang --version
+          python -B experiments/generic-static-owner-probe/run.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B experiments/generic-static-llvm/test_native.py
+
+  embedded:
+    name: Cortex-M3 (QEMU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install cross-compilation tools and emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang qemu-system-arm
+          rustup toolchain install stable --profile minimal --target thumbv7m-none-eabi --no-self-update
+      - name: Boot the no_std firmware in both link orders
+        run: python3 -B experiments/cortex-m3/run.py

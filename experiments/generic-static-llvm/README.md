@@ -57,7 +57,7 @@ python3 -B test_linux.py
 
 El primer comando regenera los archivos optimizados y el ensamblador de los tres targets. El segundo repite la compilación, enlaza y ejecuta las pruebas nativas en Linux. Requiere `gcc`, `g++` y `objcopy`. Los objetos y ejecutables se crean en una carpeta temporal. Los resultados comprobados están en `results.txt`.
 
-Las pruebas comparan direcciones, independencia de claves, aritmética modular y rechazo del doble propietario en el mismo enlace. Se ejecuta también la interfaz con etiqueta desde el host C++ con dos módulos y dos hilos, primero con carga ordinaria y después con dos espacios de nombres de glibc. Para Windows y macOS se generaron objetos y ensamblador, sin enlazarlos ni ejecutarlos en esos sistemas. No se ha implementado una modificación de rustc.
+Las pruebas comparan direcciones, independencia de claves, aritmética modular y rechazo del doble propietario en el mismo enlace. Se ejecuta también la interfaz con etiqueta desde el host C++ con dos módulos y dos hilos, primero con carga ordinaria y después con dos espacios de nombres de glibc. Los resultados archivados para Windows y macOS corresponden a generación de código. La CI ejecuta además `python -B test_native.py` en Windows x64 y macOS arm64. Esta prueba usa Clang y el enlazador nativo para cargar y comprobar las bibliotecas de cada plataforma. No se ha implementado una modificación de rustc.
 
 ## Referencias
 

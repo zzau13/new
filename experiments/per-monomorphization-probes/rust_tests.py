@@ -17,7 +17,7 @@ def compile_rust(file, *options, fail=None):
         sp.run(cmd, check=True)
         return
     cmd.extend(["--cfg", "fail_" + fail, "--emit=metadata", "--error-format=json"])
-    result = sp.run(cmd, capture_output=True, text=True)
+    result = sp.run(cmd, capture_output=True, encoding="utf-8")
     diagnostics = [json.loads(line) for line in result.stderr.splitlines() if line.startswith("{")]
     errors = [d for d in diagnostics if d.get("level") == "error"
               and any(s.get("is_primary") for s in d.get("spans", []))]
@@ -35,9 +35,13 @@ def compile_rust(file, *options, fail=None):
         print(error.get("rendered") or error["message"])
 
 
+def executable(name):
+    return Path.cwd() / (name + ".exe" if os.name == "nt" else name)
+
+
 def check_current():
-    compile_rust("current.rs", "-o", "current")
-    sp.run(["./current"], check=True)
+    compile_rust("current.rs", "-o", executable("current"))
+    sp.run([executable("current")], check=True)
     print("Ordinary Rust run-pass checks passed")
     for case in ("reverse", "invariant", "capture", "argument", "sync"):
         compile_rust("current.rs", fail=case)
@@ -63,8 +67,8 @@ def check_proposal(matrix):
                              *external("storage"), *common)
             compile_rust("run.rs", "-L", "dependency=.", *external("storage"),
                          *external("left"), *external("right"), *common, f"-Clto={lto}",
-                         "-o", "run")
-            sp.run(["./run"], check=True)
+                         "-o", executable("run"))
+            sp.run([executable("run")], check=True)
             print(f"Proposed behavior passed for {count} codegen units, LTO {lto}")
 
 

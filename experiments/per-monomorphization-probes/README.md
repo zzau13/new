@@ -1,6 +1,6 @@
 # Typed per-monomorphization statics — probes
 
-These sources accompany the Pre-RFC. Only the LLVM experiment was run. The Rust probes are specifications for testing, and the proposed attribute needs a compiler implementation. No compiler outputs are bundled.
+These sources accompany the Pre-RFC. The archived results cover the LLVM experiment. CI also runs the current-language Rust checks on Linux, macOS and Windows. The proposed attribute still needs a compiler implementation. No compiler outputs are bundled.
 
 ## ELF results
 
@@ -17,7 +17,7 @@ This experiment assumes matching symbol names and zero integer initializers. It 
 
 ## Rust tests
 
-Use Python 3 and a recent Rust compiler on Linux. Set `RUSTC` to choose a compiler binary. The driver prints the compiler version, checks a positive build first, then enables each negative case separately. It checks that an error points into the expected declaration and prints the diagnostic for review. Exact UI diagnostics depend on the implementation.
+Use Python 3 and a recent Rust compiler for your platform. Set `RUSTC` to choose a compiler binary. The driver prints the compiler version, checks a positive build first, then enables each negative case separately. It checks that an error points into the expected declaration and prints the diagnostic for review. Exact UI diagnostics depend on the implementation.
 
 | Command | Scope |
 |---|---|
