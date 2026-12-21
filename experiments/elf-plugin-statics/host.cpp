@@ -117,6 +117,30 @@ static void reload(bool host) {
     std::printf("resident=%d values=0,%llu\n", int(resident), (unsigned long long)old);
     a.close();
 }
+// A successful dlclose need not release the last object in its namespace.
+static void reuse() {
+    Lmid_t ids[limit]{};
+    int distinct = 0;
+    for (int i=0; i<limit; ++i) {
+        void *h = dlmopen(LM_ID_NEWLM, "./p00.so", RTLD_NOW | RTLD_LOCAL);
+        if (!h) {
+            const char *why=dlerror();
+            check(i>0 && why && std::strstr(why, "no more namespaces"),
+                  why ? why : "unexpected namespace error");
+            std::printf("completed=%d distinct=%d exhausted=1\n", i, distinct);
+            return;
+        }
+        auto id = lmid(h);
+        check(id!=LM_ID_BASE, "expected a new namespace");
+        int j = 0;
+        while (j<distinct && ids[j]!=id) ++j;
+        if (j==distinct) ids[distinct++] = id;
+        auto next = symbol<Word(*)(unsigned)>(h,"increment");
+        check(next(0)==0 && next(0)==1, "unexpected fresh counter");
+        check(dlclose(h)==0, "dlclose");
+    }
+    std::printf("completed=%d distinct=%d exhausted=0\n", limit, distinct);
+}
 // Hold each distinct namespace open while probing the budget. The parent
 // releases both children only after both reported their live counts.
 static void capacity(int host_plugins) {
@@ -124,8 +148,9 @@ static void capacity(int host_plugins) {
     Lmid_t ids[limit]{};
     int n=0;
     char why[1024]="probe limit reached";
+    const char *probe = host_plugins ? "./probe.so" : "./p00.so";
     for (; n<limit; ++n) {
-        h[n]=dlmopen(LM_ID_NEWLM, "./p00.so", RTLD_NOW|RTLD_LOCAL);
+        h[n]=dlmopen(LM_ID_NEWLM, probe, RTLD_NOW|RTLD_LOCAL);
         if (!h[n]) {
             const char *msg=dlerror();
             std::snprintf(why,sizeof why,"%s",msg?msg:"dlmopen error");
@@ -154,6 +179,7 @@ int main(int argc, char **argv) {
     check(argc==4, "usage: host MODE N host|direct");
     bool host = eq(argv[3],"host");
     if (eq(argv[1],"capacity")) capacity(host ? std::atoi(argv[2]) : 0);
+    else if (eq(argv[1],"reuse")) reuse();
     else if (eq(argv[1],"reload")) reload(host);
     else matrix(argv[1], std::atoi(argv[2]),host);
 }

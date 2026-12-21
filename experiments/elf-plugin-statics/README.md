@@ -45,6 +45,10 @@ In a separate diagnostic run, glibc's loader reported `NODELETE` for the GNU uni
 
 ## Namespace budget
 
+**Phase 1 requires zero new loader namespaces.** Use ordinary `dlopen` for routine plugin loading. Reserve `dlmopen(LM_ID_NEWLM, ...)` for hosts that need separate symbol lookup scopes, for example to load incompatible versions of a dependency. A host can put compatible plugins into an existing namespace. It should handle exhaustion even after previous `dlclose` calls succeeded. A namespace scopes symbol lookup and does not provide a security boundary.
+
+This limit belongs to the dynamic loader in each process. glibc's [namespace table](https://codebrowser.dev/glibc/glibc/sysdeps/generic/ldsodefs.h.html#311) has 16 entries including the initial namespace. The default `glibc.rtld.nns` value of 4 is used in the [static TLS calculation](https://codebrowser.dev/glibc/glibc/elf/dl-tls.c.html#121). It is possible to reach the TLS limit before the table fills up.
+
 Two independent child processes opened the same minimal shared object repeatedly with `dlmopen(LM_ID_NEWLM, ...)`. The driver kept all handles in both processes live at a barrier. Each process created 15 extra namespaces before its next request failed. The initial namespace brings each total to 16. Both processes could still use ordinary `dlopen` in their initial namespace.
 
 | Dependencies of probe | Extra namespaces with default settings | Extra with glibc.rtld.nns=16 |
@@ -64,6 +68,8 @@ The script compiles each input once per compiler. It uses the same G++ driver an
 The `local`, `global` and `isolated` fields count distinct counter addresses for two plugins. The first two cases use the initial namespace. The third gives each plugin a separate namespace. The reload probe reports whether the original module remained resident.
 
 The host control checks sharing even when the plugins are isolated. A second control keeps opening namespaces until the loader refuses, retains every successful handle, then registers two plugins in the **base namespace** with ordinary `dlopen`. Both must observe the same host storage, return 0 and 1 and make zero resolver calls during increments. Namespace capacity is measured independently of the test assertion.
+
+The `reuse` control opens one fresh namespace at a time, increments the counter twice and closes the handle. It reports successful cycles (up to 64), distinct namespace IDs and whether the namespace table filled up. This is different from holding many handles concurrently. The test compares the compiler default, hidden visibility and, for GCC, `-fno-gnu-unique`. The reuse and capacity probes verify that their input libraries have no `DT_NEEDED` entries. The actual host and registration plugins keep their normal runtime dependencies.
 
 ## References
 

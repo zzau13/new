@@ -30,6 +30,9 @@ def compile_inputs(cxx, work):
     src = ROOT.parent / "phase-1-elf-diamond"
     for name in ("common", "main"):
         compile_one(src / (name + ".cpp"), name + ".o", "-fvisibility=hidden")
+    compile_one(ROOT / "plugin.cpp", "hidden.o", "-DID=0", "-fvisibility=hidden")
+    if cxx == "g++":
+        compile_one(ROOT / "plugin.cpp", "weak.o", "-DID=0", "-fno-gnu-unique")
     for i in range(2):
         compile_one(src / "client.cpp", f"client{i}.o", "-fvisibility=hidden",
                     "-DFIRST" if i == 0 else "-UFIRST")
@@ -55,15 +58,25 @@ def trial(host, objects, linker, work):
     for variant in ("default", "host"):
         folder = work / variant
         folder.mkdir()
-        # Keep libc's static TLS requirements out of the namespace capacity test.
-        flags = ["-nostdlib"] if variant == "host" else []
         for i in range(2):
-            so = folder / f"p{i:02}.so"
-            capture(*driver, "-shared", "-Wl,--as-needed", "-Wl,-z,defs", *flags,
-                    objects / f"{variant}{i}.o", "-o", so)
-            if variant == "host":
-                require("(NEEDED)" not in capture("readelf", "-d", so),
-                        "the namespace control must have no DT_NEEDED entries")
+            capture(*driver, "-shared", "-Wl,--as-needed", "-Wl,-z,defs",
+                    objects / f"{variant}{i}.o", "-o", folder / f"p{i:02}.so")
+
+    # The registration plugin can need libc for stack checks. Fill namespaces
+    # using a separate dependency-free library so TLS cannot mask the limit.
+    for variant in ("default0", "hidden", "weak"):
+        obj = objects / (variant + ".o")
+        if not obj.exists():
+            continue  # -fno-gnu-unique is specific to GCC.
+        directory = work / ("reuse-" + variant)
+        directory.mkdir()
+        so = directory / "p00.so"
+        capture(*driver, "-shared", "-nostdlib", "-Wl,-z,defs", obj, "-o", so)
+        require("(NEEDED)" not in capture("readelf", "-d", so),
+                "the namespace control must have no DT_NEEDED entries")
+        if variant == "hidden":
+            (work / "host/probe.so").write_bytes(so.read_bytes())
+        print("reuse", variant, capture(host, "reuse", "1", "direct", cwd=directory))
 
     def run(mode, variant="default"):
         # A fresh process prevents a prior GNU unique provider from affecting this run.
