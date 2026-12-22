@@ -228,6 +228,92 @@ This path needs no per-access type lookup. A first prototype could target one fi
 
 Repeat the tests with 1 and 16 codegen units, reversed link order, incremental rebuilds and LTO disabled, thin or fat. Include a shared provider, an unrelated dynamic dependency and a constant reference on each supported platform.
 
-Related work includes [RFC issue #2130](https://github.com/rust-lang/rfcs/issues/2130), [C++ explicit instantiation](https://gcc.gnu.org/onlinedocs/gcc/Template-Instantiation.html) and [Nim’s `global` pragma](https://nim-lang.org/docs/manual.html#pragmas-global-pragma).
+## Prior art
+
+One counter can measure total calls to a generic function. Separate counters can show which specializations account for that total. The [opening example](#what-changes) makes the difference observable even though every counter has the same type and starts at zero.
+
+| What the counter measures | Rust | C++ | Four successive results |
+| --- | --- | --- | --- |
+| All calls together | Ordinary local `static` | Local `static` in a non-template helper | `[0, 1, 2, 3]` |
+| Calls per type and const argument list | Proposed `#[per_monomorphization]` | Ordinary local `static` in the function template | `[0, 1, 0, 0]` |
+
+### Nim opts in at the variable declaration
+
+[Nim’s `global` pragma](https://nim-lang.org/docs/manual.html#pragmas-global-pragma) is a close precedent for the proposed attribute. The name stays local to the procedure. Each instantiation of a generic procedure gets its own persistent variable. A [`static int` parameter](https://nim-lang.org/docs/manual.html#special-types-static-t) makes a compile-time value part of that instantiation.
+
+```nim
+proc next[T; N: static int](): int =
+  var count {.global.}: int = 0
+  result = count
+  inc count
+
+type Word = uint32
+doAssert next[uint32, 4]() == 0
+doAssert next[Word, 2 + 2]() == 1
+doAssert next[float32, 4]() == 0
+doAssert next[uint32, 8]() == 0
+```
+
+The first two calls select the same counter. Changing either argument selects a fresh one, even though the declaration of `count` mentions neither argument. Nim initializes these globals at program startup. Rust already gives a local `static` persistent storage and a constant initializer. The proposed attribute only changes which calls share that storage.
+
+### C++ gives each specialization its own static
+
+```cpp
+#include <atomic>
+#include <cstddef>
+
+template<class T, std::size_t N>
+inline unsigned next() {
+    static std::atomic<unsigned> count{0};
+    return count.fetch_add(1, std::memory_order_relaxed);
+}
+```
+
+With `using Word = unsigned;`, `next<unsigned, 4>()` and `next<Word, 2 + 2>()` name the [same specialization](https://eel.is/c++draft/temp.type#1). They return `0` and `1`. Each [instantiated function specialization owns its local statics](https://eel.is/c++draft/temp.fct.spec.general#2), so `next<float, 4>()` and `next<unsigned, 8>()` each return `0`. Neither `T` nor `N` appears in the body.
+
+For this [inline function with external linkage](https://eel.is/c++draft/dcl.inline), two translation units using the same specialization in one program refer to a single counter. The [diamond experiment](#the-diamond-case) shows why separately linked libraries with hidden definitions need explicit attention.
+
+#### P3334R0 proposed the reverse choice
+
+[WG21 paper P3334R0, *Cross Static Variables*](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2024/p3334r0.pdf#page=5) proposed keeping a variable local to a template while sharing one object across all instantiations. One of six syntax options was `[[cross]] static`. Applied to `count` above, it would give `[0, 1, 2, 3]`. [SG7 decided against pursuing the problem in November 2024](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2024/n5000.pdf#page=7). `[[cross]]` is not a standard C++ attribute.
+
+Rust already provides the shared counter, so I propose opting into separate counters at the declaration. P3334R0 also points out a risk with attribute syntax. A compiler that ignores the attribute silently changes which calls share state. For Rust, `#[per_monomorphization]` must be binding. If the compiler cannot provide the requested storage, it must report an error.
+
+### C# selects static fields by the declaring type
+
+Suppose `Counter<T>` declares `public static int Count`. With `using Word = System.UInt32;`, `Counter<Word>.Count` and `Counter<uint>.Count` name the same field. `Counter<float>.Count` is separate. The field is an `int` in every case.
+
+The [C# specification, §8.4.3](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/types#843-open-and-closed-types) gives identity-convertible closed types the same static variables. Even when [.NET reuses generic code for reference types](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/generics/generics-in-the-run-time), `Counter<string>` and `Counter<object>` retain independent counters.
+
+In C#, the declaring type selects the field. If `Counter<T>.Next<U>()` increments `Count`, changing only `U` still increments the same field. In Rust, an annotated static inside `next<T, U>` would include both arguments. Moving it into a helper generic only over `T` gives the C# sharing pattern.
+
+There is a similar distinction in [.NET's assembly loading rules](https://learn.microsoft.com/en-us/dotnet/core/dependency-loading/understanding-assemblyloadcontext#type-conversion-issues). Two plugins can share the assembly defining `Counter<T>` yet load separate copies of the assembly defining `Widget`. The two `Widget` types then have different identities, so their `Counter<Widget>` fields are separate. This is why the proposed Rust key accounts for the defining crate instances of the argument types as well as the static itself.
+
+### D uses type and value arguments across modules
+
+A D [function template](https://dlang.org/spec/template.html#function-templates) can take both a type and a compile-time value.
+
+```d
+uint next(T, size_t N)() {
+    static uint count;
+    return count++;
+}
+
+void main() {
+    alias Word = uint;
+    assert(next!(uint, 4)() == 0);
+    assert(next!(Word, 2 + 2)() == 1);
+    assert(next!(float, 4)() == 0);
+    assert(next!(uint, 8)() == 0);
+}
+```
+
+Under D's [common instantiation rule](https://dlang.org/spec/template.html#common_instantiation), the first two calls refer to one instantiation even if they appear in different modules. The last two select fresh counters. This gives the opening example's `[0, 1, 0, 0]` on one thread and illustrates why I would include both arguments in the key even though neither appears in the body.
+
+D's [ordinary mutable static](https://dlang.org/spec/attribute.html#static) gives each thread its own counter. A [`shared` static](https://dlang.org/spec/const3.html#shared_global) gives threads common storage, with concurrent increments requiring synchronization. I would keep Rust's existing `Sync` requirement. Two threads calling the proposed `next::<u32, 4>()` increment the same `AtomicUsize`.
+
+### Further reading
+
+Related work includes [RFC issue #2130](https://github.com/rust-lang/rfcs/issues/2130) and [C++ explicit instantiation](https://gcc.gnu.org/onlinedocs/gcc/Template-Instantiation.html).
 
 I’d especially welcome a small example where this rule would reject a build you rely on, or where two callers could still observe separate cells after a successful link. Thanks to everyone who has contributed so far. I’ll keep revising the draft as new cases come in.
