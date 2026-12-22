@@ -14,6 +14,7 @@ Start with the files relevant to the task. Skip these guides unless you need the
 - [Phase 1](docs/agents/phase-1.md) for storage keys, safety, and link checks.
 - [Alternatives](docs/agents/alternatives.md) for design comparisons.
 - [Experiments](docs/agents/experiments.md) for test selection and reporting.
+- [Compiler research](docs/agents/compiler.md) for editing the Rust submodule and recording compiler revisions.
 - [Research](docs/agents/research.md) for checking threads, RFCs, and attribution.
 - [Polls](docs/agents/polls.md) for the four questions and choices.
 

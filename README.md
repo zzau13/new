@@ -6,6 +6,12 @@ These experiments use C++ templates and hand-written LLVM IR to test storage ide
 
 **The shortest counterexample** is the [diamond dependency](experiments/phase-1-elf-diamond/). Two shared libraries both depend on the same `libcommon.so`. They observe 0 then 1 for an ordinary counter defined there. When each library privately instantiates the same template, both observe 0. Moving the specializations into the common provider restores 0 then 1 across all tested link orders and LTO settings.
 
+## Investigate the compiler
+
+The optional `rust/` submodule points to the [Rust fork](https://github.com/zzau13/rust). The initial revision `995a63205` matches the compiler used for the recorded Linux experiments. To inspect the pinned sources in a fresh checkout, run `git submodule update --init -- rust`. The standalone experiments work without this checkout.
+
+See [compiler research](docs/agents/compiler.md) for the branch workflow, source locations and how to record a compiler change alongside its experiment.
+
 ## Contribute an experiment
 
 Have a question the current tests miss? **You’re welcome to add any experiment that explores the proposal.** Try a different linker, reproduce a result on another target, or show where the proposed rules break down. A counterexample or a failed attempt is useful too.
