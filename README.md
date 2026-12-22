@@ -59,6 +59,8 @@ LLVM verified five modules per target before and after optimization for Linux x8
 | [Edge cases](experiments/generic-static-edge-cases/) | Independent owners with matching keys, ELF data relocations and an invalid constant initializer | [Log](experiments/generic-static-edge-cases/results.txt) |
 | [Linkage and Rust probes](experiments/per-monomorphization-probes/) | LLVM linkage, two static archives, 16 users, separate shared objects and Rust type-system test cases | [Linkage log](experiments/per-monomorphization-probes/elf-results.txt) |
 
+A separate [ordinary Rust control](experiments/per-monomorphization-probes/ordinary/) checks `OnceLock` address identity and initialization across crates. All [18 runs](experiments/per-monomorphization-probes/ordinary/results.txt) passed with LTO off, thin or fat. Run it from the repository root with `python3 -B experiments/per-monomorphization-probes/ordinary/run.py`. The [five example controls](experiments/per-monomorphization-probes/examples/) check the draft’s code samples separately.
+
 ## What the plugin tests show
 
 In the base namespace, 32 plugins loaded with `dlopen` and `RTLD_LOCAL` shared one counter with GCC's GNU unique binding. Hidden definitions produced 32 counters. Across two separate `dlmopen` namespaces, only the variant given pointers by the executable shared a counter. The host resolved the keys during setup and received zero calls during increments. This measures call counts, not latency.
@@ -78,6 +80,6 @@ python -B experiments/generic-static-llvm/test_native.py
 cargo run --locked --manifest-path experiments/libloading-llvm/Cargo.toml
 ```
 
-The [experimental Rust checks](experiments/per-monomorphization-probes/#rust-tests) require a compiler implementing the proposed attribute. They include tests for higher-ranked lifetimes, const arguments, cross-crate code generation and LTO.
+The [experimental Rust checks](experiments/per-monomorphization-probes/#rust-tests) require a compiler supporting the proposed attribute plus generic storage types and initializers beyond Phase 1. They include tests for higher-ranked lifetimes, const arguments, cross-crate code generation and LTO.
 
 An LLM assisted with the experiment design, implementation, test runs and documentation.

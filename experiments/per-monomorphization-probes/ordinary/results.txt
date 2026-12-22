@@ -1,0 +1,49 @@
+rustc 1.102.0-nightly (995a63205 2026-12-14)
+binary: rustc
+commit-hash: 995a63205eff9820d50bcdd66137a222c8f67cc2
+commit-date: 2026-12-14
+host: x86_64-unknown-linux-gnu
+release: 1.102.0-nightly
+LLVM version: 23.1.7
+layout=minimal requested_cgus=1 storage_ir_modules=1
+@_RNvNvCs43YZmDPRk57_7storage4slot6SHARED = local_unnamed_addr global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+@_RNvNvCs43YZmDPRk57_7storage5local7PRIVATE = internal global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+external_cell_declarations=0
+PASS layout=minimal requested_cgus=1 final_lto=off shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=minimal requested_cgus=1 final_lto=thin shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=minimal requested_cgus=1 final_lto=fat shared_addresses=1 init_calls=1 other_empty=true
+layout=minimal requested_cgus=2 storage_ir_modules=1
+@_RNvNvCs43YZmDPRk57_7storage4slot6SHARED = local_unnamed_addr global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+@_RNvNvCs43YZmDPRk57_7storage5local7PRIVATE = internal global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+external_cell_declarations=0
+PASS layout=minimal requested_cgus=2 final_lto=off shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=minimal requested_cgus=2 final_lto=thin shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=minimal requested_cgus=2 final_lto=fat shared_addresses=1 init_calls=1 other_empty=true
+layout=minimal requested_cgus=16 storage_ir_modules=1
+@_RNvNvCs43YZmDPRk57_7storage4slot6SHARED = local_unnamed_addr global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+@_RNvNvCs43YZmDPRk57_7storage5local7PRIVATE = internal global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+external_cell_declarations=0
+PASS layout=minimal requested_cgus=16 final_lto=off shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=minimal requested_cgus=16 final_lto=thin shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=minimal requested_cgus=16 final_lto=fat shared_addresses=1 init_calls=1 other_empty=true
+layout=many requested_cgus=1 storage_ir_modules=1
+@_RNvNvCs43YZmDPRk57_7storage4slot6SHARED = global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+@_RNvNvCs43YZmDPRk57_7storage5local7PRIVATE = internal global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+external_cell_declarations=0
+PASS layout=many requested_cgus=1 final_lto=off shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=many requested_cgus=1 final_lto=thin shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=many requested_cgus=1 final_lto=fat shared_addresses=1 init_calls=1 other_empty=true
+layout=many requested_cgus=2 storage_ir_modules=2
+@_RNvNvCs43YZmDPRk57_7storage4slot6SHARED = local_unnamed_addr global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+@_RNvNvCs43YZmDPRk57_7storage5local7PRIVATE = internal global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+external_cell_declarations=1
+PASS layout=many requested_cgus=2 final_lto=off shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=many requested_cgus=2 final_lto=thin shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=many requested_cgus=2 final_lto=fat shared_addresses=1 init_calls=1 other_empty=true
+layout=many requested_cgus=16 storage_ir_modules=16
+@_RNvNvCs43YZmDPRk57_7storage4slot6SHARED = local_unnamed_addr global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+@_RNvNvCs43YZmDPRk57_7storage5local7PRIVATE = internal global <{ [4 x i8], [4 x i8] }> <{ [4 x i8] c"\03\00\00\00", [4 x i8] undef }>, align 4
+external_cell_declarations=15
+PASS layout=many requested_cgus=16 final_lto=off shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=many requested_cgus=16 final_lto=thin shared_addresses=1 init_calls=1 other_empty=true
+PASS layout=many requested_cgus=16 final_lto=fat shared_addresses=1 init_calls=1 other_empty=true

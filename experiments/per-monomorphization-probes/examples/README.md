@@ -1,0 +1,21 @@
+# Pre-RFC example controls
+
+Run these five controls against ordinary Rust after changing the [draft](../../../PRE-RFC.md) or its [code sharing example](../../../docs/technical-notes.md#sharing-a-function-body). The [test source](tests/controls.rs) uses current Rust syntax. The [saved log](results.txt) records five passing tests on Linux x86-64. The lockfile pins the regex dependency.
+
+| Test | Expected observation |
+| --- | --- |
+| `ordinary_counter` | All four calls share one counter and return `[0, 1, 2, 3]`. |
+| `first_pattern_wins` | Initializing the lock with the digits pattern makes the letters call fail on `"abc"`. |
+| `same_address` | A constant reference agrees with a runtime call. |
+| `both_are_static` | Both higher-ranked function pointer types satisfy `'static`. This alone says nothing about interchangeability. |
+| `shared_body` | One function supplied with two explicit addresses returns `0, 0, 1`. |
+
+From the repository root, run the following commands. Add `--offline` to `cargo test` if the locked dependencies are cached, as they were for the recorded run.
+
+```sh
+rustc -Vv
+cargo -V
+cargo test --quiet --locked --manifest-path experiments/per-monomorphization-probes/examples/Cargo.toml --test controls -- --test-threads=1 --format=pretty
+```
+
+The last test models passing an address explicitly. It cannot establish how a compiler would lower the proposed attribute or how much that would cost.

@@ -1,6 +1,6 @@
 # Typed per-monomorphization statics — probes
 
-These sources accompany the Pre-RFC. The archived results cover the LLVM experiment. CI also runs the current-language Rust checks on Linux, macOS and Windows. The proposed attribute still needs a compiler implementation. No compiler outputs are bundled.
+These sources accompany the Pre-RFC. The archived results cover the LLVM experiment and an ordinary Rust control. CI also runs the current-language Rust checks on Linux, macOS and Windows. The proposed attribute still needs a compiler implementation. No compiler outputs are bundled.
 
 ## ELF results
 
@@ -15,6 +15,14 @@ The observed output in [elf-results.txt](elf-results.txt) came from Rust `nightl
 
 This experiment assumes matching symbol names and zero integer initializers. It does not test Rust key construction, initializers containing relocations, a Rust compiler backend or link-time optimization.
 
+## Pre-RFC examples
+
+The [ordinary Rust examples](examples/) check the counter, regex cache, constant reference, higher-ranked types and explicit pointer argument from the draft. The [recorded run](examples/results.txt) passed all five tests.
+
+## Ordinary Rust linkage and LTO
+
+Run `python3 -B experiments/per-monomorphization-probes/ordinary/run.py` from the repository root. This standalone [ordinary Rust control](ordinary/) compares two linkage choices, verifies actual module counts and checks one `OnceLock` address across crates, constant data and concurrent callers. All [18 configurations](ordinary/results.txt) passed. This uses the current semantics in which two type arguments share the same declaration.
+
 ## Rust tests
 
 Use Python 3 and a recent Rust compiler for your platform. Set `RUSTC` to choose a compiler binary. The driver prints the compiler version, checks a positive build first, then enables each negative case separately. It checks that an error points into the expected declaration and prints the diagnostic for review. Exact UI diagnostics depend on the implementation.
@@ -25,6 +33,6 @@ Use Python 3 and a recent Rust compiler for your platform. Set `RUSTC` to choose
 | `python3 rust_tests.py --proposed` | Adds proposed syntax, rejection cases and a run-pass test using two downstream crates. |
 | `python3 rust_tests.py --matrix` | Repeats the experimental link test with 1, 2 and 16 codegen units and LTO off, thin and fat. |
 
-The two experimental commands assume a prototype where `#[per_monomorphization]` is enabled. If needed, set `PROPOSAL_FLAGS` to the prototype’s rustc options for the storage crate. No feature gate name is assumed. The proposed tests follow the no-marker option in the Pre-RFC.
+Both experimental commands use [proposed.rs](proposed.rs), which also requires generic storage types and initializers beyond Phase 1. A compiler implementing storage selection alone cannot run that suite unchanged. Set `PROPOSAL_FLAGS` for any feature gate required by a prototype.
 
 The future run-pass test checks independent specializations, alias and projection normalization, higher-ranked signatures, equal and unequal const values, short borrows in size calculations, and concurrent initialization. It checks that the `B` cell stays empty without ever calling a function through a potentially incorrect signature. Incremental edits, cross-image inlining, nontrivial relocations and native Windows and macOS links still need integration tests.
