@@ -1,6 +1,6 @@
 # Experiments for per-monomorphization statics in Rust
 
-Can two libraries agree on the address of a static for the same generic arguments? The [Phase 1 pre-RFC](PRE-RFC.md) describes when Rust should guarantee a single storage cell. You can [join the discussion and vote in the four polls on Rust Internals](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886).
+Can two libraries agree on the address of a static for the same generic arguments? The [Pre-RFC](PRE-RFC.md) explains the [four design decisions](PRE-RFC.md#four-design-decisions), including when Rust should guarantee a single storage cell. You can [join the discussion and vote in the four polls on Rust Internals](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886).
 
 These experiments use C++ templates and hand-written LLVM IR to test storage identity. The Rust attribute `#[per_monomorphization]` is proposed syntax.
 
@@ -65,7 +65,7 @@ LLVM verified five modules per target before and after optimization for Linux x8
 | [Edge cases](experiments/generic-static-edge-cases/) | Independent owners with matching keys, ELF data relocations and an invalid constant initializer | [Log](experiments/generic-static-edge-cases/results.txt) |
 | [Linkage and Rust probes](experiments/per-monomorphization-probes/) | LLVM linkage, two static archives, 16 users, separate shared objects and Rust type-system test cases | [Linkage log](experiments/per-monomorphization-probes/elf-results.txt) |
 
-A separate [ordinary Rust control](experiments/per-monomorphization-probes/ordinary/) checks `OnceLock` address identity and initialization across crates. All [18 runs](experiments/per-monomorphization-probes/ordinary/results.txt) passed with LTO off, thin or fat. Run it from the repository root with `python3 -B experiments/per-monomorphization-probes/ordinary/run.py`. The [five example controls](experiments/per-monomorphization-probes/examples/) check the draft’s code samples separately.
+A separate [ordinary Rust control](experiments/per-monomorphization-probes/ordinary/) checks `OnceLock` address identity and initialization across crates. All [18 runs](experiments/per-monomorphization-probes/ordinary/results.txt) passed with LTO off, thin or fat. Run it from the repository root with `python3 -B experiments/per-monomorphization-probes/ordinary/run.py`. The [six example controls](experiments/per-monomorphization-probes/examples/) check the draft’s code samples separately.
 
 ## What the plugin tests show
 
@@ -86,6 +86,6 @@ python -B experiments/generic-static-llvm/test_native.py
 cargo run --locked --manifest-path experiments/libloading-llvm/Cargo.toml
 ```
 
-The [experimental Rust checks](experiments/per-monomorphization-probes/#rust-tests) require a compiler supporting the proposed attribute plus generic storage types and initializers beyond Phase 1. They include tests for higher-ranked lifetimes, const arguments, cross-crate code generation and LTO.
+The [experimental Rust checks](experiments/per-monomorphization-probes/#rust-tests) explore generic storage types and initializers beyond the first RFC. The [first RFC](PRE-RFC.md#four-design-decisions) keeps both fixed and uses the enclosing type and const arguments only to select storage.
 
 An LLM assisted with the experiment design, implementation, test runs and documentation.

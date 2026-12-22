@@ -16,13 +16,13 @@ The [Pre-RFC](../PRE-RFC.md) defines the proposed behavior. These notes separate
 
 **What the controls establish.** In the [ordinary Rust experiment](../experiments/per-monomorphization-probes/ordinary/), the public generic accessor’s `OnceLock<u32>` had external linkage and a private accessor’s separate cell had `internal` linkage. All [18 runs](../experiments/per-monomorphization-probes/ordinary/results.txt) preserved one address across two crates and a constant reference, and one successful initialization under contention. One layout actually produced 16 provider IR modules. These results concern ordinary statics. The proposed attribute would also have to **separate** different keys at the same declaration.
 
-**What Phase 1 would require.** The address belongs to the allocation. [`OnceLock::get_or_init`](https://doc.rust-lang.org/std/sync/struct.OnceLock.html#method.get_or_init) specifies initialization behavior for that cell. These are separately testable properties. [LLVM linkage](https://llvm.org/docs/LangRef.html#linkage-types) affects merging and retention. A successful implementation could emit one definition and references to it, or coalesce equivalent definitions. Neither approach may change observable identity. The name or linkage of an intermediate symbol need not survive LTO.
+**What the first RFC would require.** The address belongs to the allocation. [`OnceLock::get_or_init`](https://doc.rust-lang.org/std/sync/struct.OnceLock.html#method.get_or_init) specifies initialization behavior for that cell. These are separately testable properties. [LLVM linkage](https://llvm.org/docs/LangRef.html#linkage-types) affects merging and retention. A successful implementation could emit one definition and references to it, or coalesce equivalent definitions. Neither approach may change observable identity. The name or linkage of an intermediate symbol need not survive LTO.
 
 ## A possible implementation in `rustc`
 
 Today [`MonoItem::Static`](https://doc.rust-lang.org/nightly/nightly-rustc/rustc_middle/mono/enum.MonoItem.html) and [`GlobalAlloc::Static`](https://doc.rust-lang.org/nightly/nightly-rustc/rustc_middle/mir/interpret/enum.GlobalAlloc.html) carry a `DefId`. An annotated static would also need the arguments selecting the allocation.
 
-1. Preserve the key through MIR, constant evaluation, monomorphization collection, incremental caching and code generation. Treat every access as a use of the enclosing parameters before any optimization discards unused arguments.
+1. Preserve the key through MIR, constant evaluation, monomorphization collection, incremental caching and code generation. Treat every access as a use of the enclosing parameters before any optimization discards unused arguments. Keep the existing type and initializer checks. The extra arguments identify an allocation even when the declaration mentions none of them.
 2. Encode the defining crate instance, declaration and canonical arguments in metadata. The crate emitting an inlined copy adds no identity. A downstream type used as an argument retains its own defining crate. Compare full keys on hash matches and disambiguate or reject collisions. Neither a [function address](https://doc.rust-lang.org/std/ptr/fn.fn_addr_eq.html) nor a [type name](https://doc.rust-lang.org/std/any/fn.type_name.html) identifies the key.
 3. Record definitions, requirements and fixed providers. Within one image, emit one definition and references from other objects. [COMDAT](https://gabi.xinuos.com/elf/03-sheader.html) can eliminate duplicates during one link. Separately linked private definitions remain separate. Preserve observable addresses under optimization.
 
@@ -77,11 +77,13 @@ The [glibc loader](https://codebrowser.dev/glibc/glibc/elf/dl-open.c.html#853) h
 
 ### What the compiler, loader and host each do
 
-- **`rustc`** checks the Rust graph it can see. It cannot predict future plugin loads.
-- **A loading library** opens modules and resolves entry points. A host using glibc directly can transfer a valid handle into [`libloading::os::unix::Library::from_raw`](https://docs.rs/libloading/latest/libloading/os/unix/struct.Library.html#method.from_raw) under its safety contract. The host still chooses the isolation policy.
-- **The host** can share storage explicitly. It passes the same resolver to each cooperating plugin through an entry point such as `bind_slots(resolve)`, before publishing the plugin to callers.
+- **`rustc`** must prove uniqueness in each checked graph or reject the link. An independent plugin load can occur after compilation and depends on runtime inputs. See [the two executions of one host](../PRE-RFC.md#four-design-decisions).
+- **The host** defines the required behavior across plugins, including whether they must share a cell or remain isolated.
+- **The plugin-loading library** enforces that policy. It may use `libloading` to open modules and resolve entry points. A host that handles loading itself assumes the same obligations. A host using glibc directly can transfer a valid handle into [`Library::from_raw`](https://docs.rs/libloading/latest/libloading/os/unix/struct.Library.html#method.from_raw) under its safety contract.
 
-The host can preallocate known cells or create them on first registration. It must synchronize registration, agree on the key, layout, initialization and access rules, and reject incompatible requests before activating the plugin. Each plugin caches the stable address returned by the host. The cost is setup work, retained storage and a possible extra indirection on access.
+For sharing, the loading library can pass a common resolver to cooperating plugins through `bind_slots(resolve)`. It must synchronize registration, validate the key, ABI, layout, initialization and access rules, and reject incompatible requests. Each plugin caches a stable address. This costs setup work, retained storage and a possible extra indirection.
+
+Timing matters. [`Library::new`](https://docs.rs/libloading/latest/libloading/struct.Library.html#method.new) may run library initializers before returning. A protocol that binds cells after opening a module must ensure that no initializer accesses those cells before registration. Otherwise the loader needs a binding established before first use or must decline the load.
 
 **Both plugins need access to the same storage.** A shared registry gives them `0, 1` for a fresh counter. Two private copies can give them `0, 0`. A registry cannot redirect existing private references in a prebuilt library. The experiments use agreed tags and a C interface for integer counters. [Rust’s native ABI](https://doc.rust-lang.org/reference/items/external-blocks.html#abi) gives independently built plugins no general compatibility guarantee.
 
@@ -131,11 +133,14 @@ On all three desktop systems and in the [archived Linux run](../experiments/gene
 
 ## What I would test in a Rust prototype
 
-The existing [experimental matrix](../experiments/per-monomorphization-probes/proposed.rs) assumes generic types and initializers. A Phase 1 test should use a fixed `OnceLock<u32>` with `OnceLock::new()`. Repeat the [ordinary control](../experiments/per-monomorphization-probes/ordinary/main.rs) with the proposed attribute on `SHARED`. Change the assertion for `slot::<f32>()` to require a distinct address and check that this second cell stays empty when `slot::<u32>()` initializes.
+The [ordinary control](../experiments/per-monomorphization-probes/ordinary/main.rs) expects all type arguments to share its unannotated declaration. With the attribute, varying either a type or a const argument must select an independent cell. The [broader experimental matrix](../experiments/per-monomorphization-probes/proposed.rs) assumes generic types and initializers beyond the first RFC.
 
 | Test | Expected result |
 | --- | --- |
 | Alias, normalized projection or equivalent const expression | Same cell for the same key |
+| Initialize `slot::<u8, 4>()` from the draft with `7` | `slot::<u8, { 2 + 2 }>()` observes `7`. The cells for `u16, 4` and `u8, 8` stay empty. |
+| Annotate `static CELL: OnceLock<T> = OnceLock::new();` or `static LEN: usize = N;` | Reject the enclosing parameter capture just as for an ordinary static. |
+| Runtime argument, non-const call, non-`Sync` type or borrowed storage that may expire | Reject the annotated static. |
 | Newtype, distinct declaration, different const value, distinct defining crate instance or different concrete `Self` | Independent cells |
 | Distinct closure types or function items with the same signature | Separate keys. If both coerce to the same function pointer type before the generic call, that type selects one key. |
 | A cross-crate call, an inlined copy and a reference formed during constant evaluation | Same address for a nonzero-sized cell |
@@ -165,7 +170,7 @@ doAssert next[float32, 4]() == 0
 doAssert next[uint32, 8]() == 0
 ```
 
-The first two calls select the same counter. Changing either argument selects a fresh one, even though the declaration of `count` mentions neither argument. Rust already gives a local `static` persistent storage and a constant initializer. The proposed attribute only changes which calls share that storage.
+The first two calls select the same counter. Changing either argument selects a fresh one, even though the declaration of `count` mentions neither argument. Rust already gives a local `static` persistent storage and a constant initializer. The proposed Rust attribute changes only which calls share the allocation.
 
 ### C++ gives each specialization its own static
 

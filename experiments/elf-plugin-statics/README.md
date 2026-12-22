@@ -45,7 +45,7 @@ In a separate diagnostic run, glibc's loader reported `NODELETE` for the GNU uni
 
 ## Namespace budget
 
-**Phase 1 requires zero new loader namespaces.** Use ordinary `dlopen` for routine plugin loading. Reserve `dlmopen(LM_ID_NEWLM, ...)` for hosts that need separate symbol lookup scopes, for example to load incompatible versions of a dependency. A host can put compatible plugins into an existing namespace. It should handle exhaustion even after previous `dlclose` calls succeeded. A namespace scopes symbol lookup and does not provide a security boundary.
+**The proposal requires zero new loader namespaces.** Use ordinary `dlopen` for routine plugin loading. Reserve `dlmopen(LM_ID_NEWLM, ...)` for hosts that need separate symbol lookup scopes, for example to load incompatible versions of a dependency. A host can put compatible plugins into an existing namespace. It should handle exhaustion even after previous `dlclose` calls succeeded. A namespace scopes symbol lookup and does not provide a security boundary.
 
 This limit belongs to the dynamic loader in each process. glibc's [namespace table](https://codebrowser.dev/glibc/glibc/sysdeps/generic/ldsodefs.h.html#311) has 16 entries including the initial namespace. The default `glibc.rtld.nns` value of 4 is used in the [static TLS calculation](https://codebrowser.dev/glibc/glibc/elf/dl-tls.c.html#121). It is possible to reach the TLS limit before the table fills up.
 

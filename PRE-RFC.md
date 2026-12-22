@@ -2,13 +2,38 @@
 
 ## Summary
 
-If two separately linked libraries each allocate a counter for `next::<u32, 4>()`, two successive increments can both return `0`. I propose `#[per_monomorphization]` on local statics. Each annotated declaration gets one cell per combination of type and const arguments within one loaded instance of the Rust dependency graph checked by `rustc`. If `rustc` cannot guarantee this, it must reject the link. Even a private call added to a dependency could then break a downstream build.
+If two libraries each allocate a counter for `next::<u32, 4>()`, two successive increments can both return `0`. I propose `#[per_monomorphization]` on local statics. The enclosing type and const arguments select the cell. Its type and initializer stay fixed. Ordinary statics keep their current behavior. Within the Rust graph it checks, `rustc` must guarantee one cell per key or reject the link. Even a private call added to a dependency could then break a downstream build.
 
 ## Motivation
 
 [Rust today](https://doc.rust-lang.org/reference/items/static-items.html#statics--generics) gives a local `static` one allocation across all instantiations of a generic function. Nesting the declaration limits where its name is visible. For example, [a local `Once`](https://github.com/rust-lang/rfcs/issues/2130) runs its initializer once across all types.
 
 In [`v_escape`](https://github.com/zzau13/v_escape), I can choose between AVX2, SSE2 and a scalar fallback once for all writers. The selected function still depends on `W: Write`. I cannot pass a `File` to `escape_avx2::<Vec<u8>>`. With a separate `AtomicPtr<()>` for each `W`, I could cache the specialized function on first use and avoid branching on the CPU feature level on later calls. [Calling through that pointer still requires a safety argument](#lifetimes-and-unsafe-code).
+
+## What changes?
+
+Today all calls to `next` share `COUNT`. The proposed attribute gives each `(T, N)` pair its own counter.
+
+```rust
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+pub fn next<T, const N: usize>() -> usize {
+    #[per_monomorphization] // proposed
+    static COUNT: AtomicUsize = AtomicUsize::new(0);
+    COUNT.fetch_add(1, Ordering::Relaxed)
+}
+```
+
+With `type Word = u32;`, the first two calls select the same pair.
+
+| Call in order | Today | With the attribute |
+| --- | ---: | ---: |
+| `next::<u32, 4>()` | 0 | 0 |
+| `next::<Word, { 2 + 2 }>()` | 1 | 1 |
+| `next::<f32, 4>()` | 2 | 0 |
+| `next::<u32, 8>()` | 3 | 0 |
+
+A [regex cache](experiments/per-monomorphization-probes/examples/tests/controls.rs) could give each pattern type its own empty `OnceLock<Regex>` and compile the pattern on first use.
 
 ### The diamond case
 
@@ -30,54 +55,64 @@ A remaining obstacle is [dynamic linking](https://internals.rust-lang.org/t/how-
 
 In a [Linux C++ model](experiments/phase-1-elf-diamond/results.txt), private copies gave `0, 0`. Linking both clients into one image or importing the same specialization from one provider gave `0, 1`. Reversing link order and toggling GCC link-time optimization (LTO) left those results unchanged. The provider had to know the specializations in advance.
 
-The [associated statics Pre-RFC](https://internals.rust-lang.org/t/pre-rfc-associated-statics/9092) deferred generic cases in part because it was unclear which arguments should select storage. In [`visit_schema<S, F>`](https://internals.rust-lang.org/t/pre-rfc-opt-in-per-monomorphization-static-storage-in-generic-functions/24870/2), should a new callback type `F` split a cache used only for `S`? Phase 1 includes both. This makes the key predictable even when the declaration mentions neither parameter. Moving the cache into a helper generic only over `S` lets callers share it across callbacks.
+The [associated statics Pre-RFC](https://internals.rust-lang.org/t/pre-rfc-associated-statics/9092) deferred generic cases in part because it was unclear which arguments should select storage. In [`visit_schema<S, F>`](https://internals.rust-lang.org/t/pre-rfc-opt-in-per-monomorphization-static-storage-in-generic-functions/24870/2), should a new callback type `F` split a cache used only for `S`? The key includes both. This makes the key predictable even when the declaration mentions neither parameter. Moving the cache into a helper generic only over `S` lets callers share it across callbacks.
 
-## What changes?
+## Four design decisions
 
-```rust
-use std::sync::atomic::{AtomicUsize, Ordering};
+A **key** combines a static declaration in its defining crate instance with the enclosing type and const arguments. The **checked graph** consists of the final Rust artifact and the Rust dependencies `rustc` checks together at link time, including Rust `dylib`s.
 
-pub fn next<T, const N: usize>() -> usize {
-    #[per_monomorphization] // proposed
-    static COUNT: AtomicUsize = AtomicUsize::new(0);
+### 1. Why can’t `rustc` guarantee one cell across independent plugins at link time?
 
-    COUNT.fetch_add(1, Ordering::Relaxed)
-}
+**The plugin-loading library must enforce the application’s sharing policy.** If the host loads plugins directly, it takes on that responsibility. `rustc` still enforces uniqueness inside each checked graph.
 
-fn main() {
-    type Word = u32;
-    let values = [
-        next::<u32, 4>(),
-        next::<Word, { 2 + 2 }>(),
-        next::<f32, 4>(),
-        next::<u32, 8>(),
-    ];
-    assert_eq!(values, [0, 1, 0, 0]);
-}
+Build the host once. On Monday it loads plugin A. On Tuesday a user installs plugin B, which did not exist on Monday, and configures the same executable to load both. A and B each contain a private counter for the same key.
+
+On Monday there is one counter. On Tuesday there are two. **The inputs to the compiler were identical.** Any check based solely on those inputs must give the same answer for both runs. It is impossible to determine at host link time which plugins an unrestricted future load will bring together. Compiling B separately cannot tell `rustc` which hosts will load it either.
+
+A compiler could generate code for a registration protocol. That code would still have to run when the loading library sees the actual request. If the application requires one counter, the library must bind both plugins to a common provider or reject an incompatible plugin before it can use the counter. If the application requires isolation, the library must enforce that instead. Rust guarantees neither across independent loads.
+
+Opening a library with [`libloading`](https://docs.rs/libloading/latest/libloading/struct.Library.html) does not establish this contract automatically. In our [two-plugin experiment](experiments/libloading-llvm/results.txt), A and B each returned `0` with private counters. When the host supplied one counter, A returned `0` and B returned `1`.
+
+### 2. Can two crates in one executable ever use separate cells for the same key?
+
+**No.** If the two crates call `common::next::<u32, 4>()` in sequence on a fresh counter, they must get `0, 1`. The compiler can emit several copies of the increment instructions. Every copy must access the same counter.
+
+Even a cache can expose its address or register a callback during initialization. Two copies of a `OnceLock` could register it twice while each lock individually behaved correctly. The same uniqueness rule applies to every annotated static, including caches.
+
+### 3. What if two prebuilt Rust libraries already own private cells for one key?
+
+**`rustc` must reject the final link if it cannot establish uniqueness.** Here both libraries are known at link time and belong to the checked graph. Accepting one private cell per library would allow the `0, 0` result that the previous rule forbids. Picking a winning symbol cannot change references already bound to private storage.
+
+In the diamond, the build succeeds if `left` and `right` both call an operation on a single cell owned by `common`. If each has already bound its own copy, the diagnostic should identify the key and both providers.
+
+```text
+error: two private allocations for common::next::<u32, 4>::COUNT
+  first owner: app -> left
+  second owner: app -> right
+  help: rebuild both clients as rlibs or use one shared provider
 ```
 
-Without the proposed attribute the calls return `[0, 1, 2, 3]`. With it, the first two calls share a counter because `Word` is an alias for `u32` and `2 + 2` evaluates to `4`. The last two calls each change one argument and get a fresh counter. Ordinary statics keep their current behavior.
+A mandatory common provider would have to know downstream specializations in advance. Checking each key at the final link also lets libraries use private storage when they are the only user of that key.
 
-The static’s type and initializer stay fixed. For example, a parser can cache a compiled expression for each pattern type without unsafe code.
+### 4. What belongs in the first RFC, and why require an attribute?
+
+**The first RFC changes only which calls share storage.** All enclosing type and const arguments select the cell. The static’s type and constant initializer stay fixed.
 
 ```rust
-use regex::Regex;
 use std::sync::OnceLock;
 
-trait Pattern {
-    const SOURCE: &'static str;
-}
-
-fn matches<P: Pattern>(input: &str) -> bool {
+fn slot<T, const N: usize>() -> &'static OnceLock<u32> {
     #[per_monomorphization] // proposed
-    static COMPILED: OnceLock<Regex> = OnceLock::new();
-
-    let re = COMPILED.get_or_init(|| Regex::new(P::SOURCE).expect("invalid pattern"));
-    re.is_match(input)
+    static CELL: OnceLock<u32> = OnceLock::new();
+    &CELL
 }
 ```
 
-The static initializer creates an empty lock. The closure reads `P::SOURCE` at runtime. Suppose `Digits` matches only digits and `Letters` only letters. With an ordinary static, calling `matches::<Digits>("123")` first would cause `matches::<Letters>("abc")` to fail. With the attribute both calls succeed.
+`slot::<u8, 4>()`, `slot::<u16, 4>()` and `slot::<u8, 8>()` select three cells. Each starts as an empty `OnceLock<u32>`. The closure passed to `get_or_init` can use `T` and `N` at runtime.
+
+**Why stop here?** In this example every caller stores a `u32`. Storing `T` would also require proving that callers sharing a key after lifetime erasure can safely exchange values of their respective types. Even a fixed `usize` initialized with `N` would require changing which parameters a nested initializer can capture. Both extensions can be evaluated separately once the storage rule is established.
+
+**The attribute preserves compatibility.** An existing generic function might use an ordinary `static INIT: Once` to register one process hook across all its callers. Automatically splitting it by type would silently register the hook multiple times. Only `#[per_monomorphization]` opts a declaration into the new behavior.
 
 ## Reference-level explanation
 
@@ -85,7 +120,9 @@ The static initializer creates an empty lock. The closure reads `P::SOURCE` at r
 
 Allow `#[per_monomorphization]` on a local, non-`mut` static in a function or method with at least one type or const parameter. The name is provisional. The compiler must diagnose unsupported uses. Associated statics and `static mut` are excluded.
 
-The stored type must satisfy `Sync + 'static`. Interior mutability is allowed. The parameters selecting storage need no new bounds. The [nested item rules](https://doc.rust-lang.org/error_codes/E0401.html) still prevent the type and constant initializer from capturing enclosing parameters. Both `static SLOT: OnceLock<T> = OnceLock::new();` and `static LEN: usize = N;` remain errors.
+The stored type must satisfy `Sync + 'static`. Interior mutability is allowed. Selecting storage imposes no new bounds on the function’s type arguments.
+
+The [nested item capture rules](https://doc.rust-lang.org/error_codes/E0401.html) and [constant evaluation rules](https://doc.rust-lang.org/reference/const_eval.html#const-context) still apply. Even with the attribute, `static CELL: OnceLock<T> = OnceLock::new();` and `static LEN: usize = N;` remain errors. The former captures `T` in the type and the latter captures `N` in the initializer.
 
 ### Which calls share storage?
 
@@ -101,7 +138,7 @@ Inlining, sharing a function body, splitting code across codegen units (CGUs) an
 
 ### Proposed link check
 
-The proposed language guarantee covers **one loaded instance** of the final Rust artifact and its transitive Rust dependencies checked together by `rustc`, including linked Rust `dylib`s.
+The proposed language guarantee covers **one loaded instance** of the final Rust artifact and its transitive Rust dependencies checked together by `rustc`, including linked Rust `dylib`s. Every successful link must resolve each used key to exactly one cell, including keys used only for caching.
 
 At link time, `rustc` must follow imports for each key and count distinct allocations. Two paths to one allocation count once. A reference is fixed if the current link cannot redirect it. One [possible implementation](docs/technical-notes.md#a-possible-implementation-in-rustc) records each crate’s definitions, required keys and fixed bindings in its metadata.
 
@@ -111,18 +148,7 @@ At link time, `rustc` must follow imports for each key and count distinct alloca
 | One allocation is fixed | Reuse it if every other reference can reach it. A private cell used only by its owner is fine. |
 | Two distinct allocations are fixed, a required binding is impossible, or essential metadata is missing | Reject the affected link even if the native linker would accept it. Identify the key and relevant dependency paths. |
 
-In the diamond, `common` could own the only cell and export an operation that both clients call. If both clients have already bound private cells, the diagnostic could look like this.
-
-```text
-error: two private allocations for common::next::<u32, 4>::COUNT
-  first owner: app -> left
-  second owner: app -> right
-  help: rebuild both clients as rlibs or use one shared provider
-```
-
-A first implementation could restrict direct references to each key to a single linked image. Unrelated dynamic dependencies remain usable.
-
-Plugins loaded independently with `dlopen` or its equivalents, separate loader namespaces and foreign links combining independently built `cdylib` or `staticlib` artifacts fall outside the guarantee. Across these boundaries callers can rely on neither sharing nor isolation.
+The guarantee excludes independent plugin loads, separate loader namespaces and foreign links combining independently built `cdylib` or `staticlib` artifacts. Missing metadata cannot move a linked Rust dependency outside the checked graph.
 
 ### Addresses in constant initializers
 
@@ -144,9 +170,11 @@ At runtime, `std::ptr::eq(REF, counter::<u32>())` must hold. The link check must
 
 ### Lifetimes and unsafe code
 
+> Checking this could be a problem, so we would have to set the types to have a lifetime outside the scope.
+
 `counter::<&'a u8>()` and `counter::<&'static u8>()` select the same `AtomicUsize`. Sharing that cell gives no proof that the argument types are interchangeable. In `v_escape`, I must justify [ABI compatibility](https://doc.rust-lang.org/std/primitive.fn.html#abi-compatibility), arguments, results, [target features](https://doc.rust-lang.org/reference/attributes/codegen.html#the-target_feature-attribute) and code lifetime for every caller that recovers a function pointer from the slot.
 
-The [lifetime objection](https://internals.rust-lang.org/t/generic-statics-within-generic-functions/24575?page=2) also matters for types satisfying `'static`.
+The [lifetime objection](https://internals.rust-lang.org/t/generic-statics-within-generic-functions/24575?page=2) also explains why the key must preserve relationships between bound lifetimes. Consider two possible type arguments to `slot`.
 
 ```rust
 type A = for<'a> fn(&'a u8, &'a u8) -> &'a u8;
@@ -161,35 +189,20 @@ Both types satisfy `'static`. A function that always returns its second argument
 
 **Sharing code requires preserving the key.** A [shared function body](docs/technical-notes.md#sharing-a-function-body) could take a hidden pointer to the cell. Generic callers might have to forward it through several layers. An `#[inline]` body can carry that requirement into another crate. Keeping those functions monomorphized could increase code size and compilation time. The cost of both approaches in `rustc` remains unmeasured.
 
-**The scope excludes useful cases.** A plugin author cannot count on process-wide sharing. A cache can use `OnceLock<Vec<Complex>>` for FFT tables of different lengths, but `OnceLock<[Complex; N]>` and an initializer such as `detect::<W>` remain out of scope.
+**Typed caches remain out of scope.** An FFT can cache a `Vec<Complex>` in a fixed `OnceLock<Vec<Complex>>` and use `N` when building the table at runtime. Storing `[Complex; N]` directly would require a generic storage type.
 
 ## Rationale and alternatives
 
-- **Keep current Rust.** A synchronized map keyed by `TypeId` works for `'static` types at the cost of a lookup. SIMD code can branch on a cached CPU feature level on every call.
-- **Allow duplicates.** My [first draft](https://internals.rust-lang.org/t/pre-rfc-opt-in-per-monomorphization-static-storage-in-generic-functions/24870) allowed them. That can suit idempotent caches. I prefer a single meaning that also works for locks. A separate cache opt-in could allow duplicates.
 - **Declare generic statics explicitly.** [RFC PR #1520](https://github.com/rust-lang/rfcs/pull/1520) explored generic items. A declaration such as `SCHEMA<S>` would avoid splitting the cache by callback type. It would still need a cross-crate identity rule.
-- **Use a host registry.** [Cooperating plugins](docs/technical-notes.md#plugin-loading) can register once and retain a common address. The host must coordinate layout, initialization and lifetime. Registration comes too late to fix a private address embedded in constant data. Phase 1 requires neither a registry nor new loader namespaces.
+- **Require a process-wide registry.** [Cooperating plugins](docs/technical-notes.md#plugin-loading) can register once and retain a common address. A mandatory registry would impose an agreement on layout, initialization and lifetime even on plugins that need no shared state. Registration also comes too late to fix a private address embedded in constant data.
 
 ## Prior art
 
 [C++ templates](https://eel.is/c++draft/temp.fct.spec.general#2) give each specialization its own static. [Explicit instantiation](https://gcc.gnu.org/onlinedocs/gcc/Template-Instantiation.html) can put known specializations in one provider. A library cannot generally predict downstream types. [Nim](https://nim-lang.org/docs/manual.html#pragmas-global-pragma) shows how a declaration can opt in, [C#](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/generics/generics-in-the-run-time) illustrates sharing code across distinct cells, and [D](https://dlang.org/spec/const3.html#shared_global) makes thread sharing a separate choice. The [worked examples](docs/technical-notes.md#prior-art) compare the same counter across languages.
 
-## Unresolved questions
+## Remaining work
 
-The [four informal polls on Rust Internals](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886) cover these decisions.
-
-1. **Independent plugins.** Leave sharing and isolation unspecified, guarantee private storage per image, offer a host registry or require one process-wide registry and reject incompatible loads?
-2. **One executable.** Require `0, 1`, permit `0, 0` or offer separate opt-ins for unique storage and caches that tolerate duplicates?
-3. **Two prebuilt Rust `dylib`s.** Reject conflicting allocations at the final link, guarantee uniqueness per image or require both libraries to import from a common provider up front?
-4. **First RFC.** Allow storage selection alone, add generic constant initializers, allow generic storage types as well or keep Rust’s current rules?
-
-Which rule would prevent a bug or break a build you rely on? I would especially welcome a small example where a successful link could still expose two cells.
-
-Before stabilization I would want a [Rust prototype](docs/technical-notes.md#what-i-would-test-in-a-rust-prototype) to test address identity, diagnostics and the cost of preserving keys across crates.
-
-## Future possibilities
-
-I would leave Phase 2 to a separate RFC. It could consider generic constant initializers such as `size_of::<T>()` for a fixed `usize` separately from generic storage types. Allowing `OnceLock<T>` would require showing that every access uses a compatible type.
+Before stabilization, a [Rust prototype](docs/technical-notes.md#what-i-would-test-in-a-rust-prototype) should test key equality after lifetime erasure, address identity under optimization and diagnostics for conflicting libraries. I would welcome a counterexample where two accesses with the same key reach different cells.
 
 ---
 

@@ -17,7 +17,7 @@ This experiment assumes matching symbol names and zero integer initializers. It 
 
 ## Pre-RFC examples
 
-The [ordinary Rust examples](examples/) check the counter, regex cache, constant reference, higher-ranked types and explicit pointer argument from the draft. The [recorded run](examples/results.txt) passed all five tests.
+The [ordinary Rust examples](examples/) check the counter, regex cache, constant reference, higher-ranked types and explicit pointer argument. A separate control uses a generic `const fn` for a concrete array. The [recorded run](examples/results.txt) passed all six tests.
 
 ## Ordinary Rust linkage and LTO
 
@@ -33,6 +33,6 @@ Use Python 3 and a recent Rust compiler for your platform. Set `RUSTC` to choose
 | `python3 rust_tests.py --proposed` | Adds proposed syntax, rejection cases and a run-pass test using two downstream crates. |
 | `python3 rust_tests.py --matrix` | Repeats the experimental link test with 1, 2 and 16 codegen units and LTO off, thin and fat. |
 
-Both experimental commands use [proposed.rs](proposed.rs), which also requires generic storage types and initializers beyond Phase 1. A compiler implementing storage selection alone cannot run that suite unchanged. Set `PROPOSAL_FLAGS` for any feature gate required by a prototype.
+Both experimental commands use [proposed.rs](proposed.rs) to explore possible extensions beyond the first RFC. Their positive cases assume a static type or initializer may refer to enclosing generic parameters. A compiler implementing the [first RFC](../../PRE-RFC.md#four-design-decisions) alone should reject such captures. See the [storage selection tests](../../docs/technical-notes.md#what-i-would-test-in-a-rust-prototype) for the intended behavior. Set `PROPOSAL_FLAGS` for any feature gate required by a prototype.
 
-The future run-pass test checks independent specializations, alias and projection normalization, higher-ranked signatures, equal and unequal const values, short borrows in size calculations, and concurrent initialization. It checks that the `B` cell stays empty without ever calling a function through a potentially incorrect signature. Incremental edits, cross-image inlining, nontrivial relocations and native Windows and macOS links still need integration tests.
+The future run-pass test checks independent specializations, alias and projection normalization, higher-ranked signatures, equal and unequal const values, short borrows in size calculations and concurrent initialization. It checks that the `B` cell stays empty without ever calling a function through a potentially incorrect signature. Incremental edits, cross-image inlining, nontrivial relocations and native Windows and macOS links still need integration tests.

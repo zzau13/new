@@ -1,6 +1,6 @@
 # Do two libraries share a template static when they already share a dependency?
 
-A small Linux ELF experiment accompanying the Phase 1 pre-RFC for Rust. It uses C++17 to model three ways of placing one counter for each type and constant argument. All templates deliberately have hidden ELF visibility. Each client tests the same unsigned 32-bit type using two names and the same value using two constant expressions. The counter starts at zero and the calls return the previous value.
+A small Linux ELF experiment accompanying the Pre-RFC for Rust. It uses C++17 to model three ways of placing one counter for each type and constant argument. All templates deliberately have hidden ELF visibility. Each client tests the same unsigned 32-bit type using two names and the same value using two constant expressions. The counter starts at zero and the calls return the previous value.
 
 ## Reproduce
 

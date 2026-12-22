@@ -94,6 +94,23 @@ mod bound_lifetimes {
     }
 }
 
+mod generic_initializer {
+    use std::sync::OnceLock;
+
+    // Ordinary Rust can compute the initial value generically for a concrete static.
+    const fn empty<T, const N: usize>() -> [OnceLock<T>; N] {
+        [const { OnceLock::new() }; N]
+    }
+
+    #[test]
+    fn independent_slots() {
+        static SLOTS: [OnceLock<u32>; 2] = empty();
+        SLOTS[0].set(7).unwrap();
+        assert_eq!(SLOTS[0].get(), Some(&7));
+        assert!(SLOTS[1].get().is_none());
+    }
+}
+
 mod explicit_parameters {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
