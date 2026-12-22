@@ -230,13 +230,6 @@ Repeat the tests with 1 and 16 codegen units, reversed link order, incremental r
 
 ## Prior art
 
-One counter can measure total calls to a generic function. Separate counters can show which specializations account for that total. The [opening example](#what-changes) makes the difference observable even though every counter has the same type and starts at zero.
-
-| What the counter measures | Rust | C++ | Four successive results |
-| --- | --- | --- | --- |
-| All calls together | Ordinary local `static` | Local `static` in a non-template helper | `[0, 1, 2, 3]` |
-| Calls per type and const argument list | Proposed `#[per_monomorphization]` | Ordinary local `static` in the function template | `[0, 1, 0, 0]` |
-
 ### Nim opts in at the variable declaration
 
 [Nim’s `global` pragma](https://nim-lang.org/docs/manual.html#pragmas-global-pragma) is a close precedent for the proposed attribute. The name stays local to the procedure. Each instantiation of a generic procedure gets its own persistent variable. A [`static int` parameter](https://nim-lang.org/docs/manual.html#special-types-static-t) makes a compile-time value part of that instantiation.
