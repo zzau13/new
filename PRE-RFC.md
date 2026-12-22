@@ -11,9 +11,37 @@ The guarantee covers one loaded instance of the Rust dependency graph checked to
 Short on time? The four polls at the end cover plugins, executables, prebuilt libraries and the scope of the first RFC.
 
 **You can open an issue or a PR in the following repository. I'd be happy to review it, even if you use an LLM.
-[Experiments, PR-RFC and reproduction instructions](https://github.com/zzau13/rust-generic-statics-experiments)**
+[Experiments, PR-RFC and reproduction instructions](https://github.com/zzau13/rust-generic-statics-experiments/tree/main)**
 
 > I used an LLM to help research and draft this proposal and to write and run the experiments.
+
+## Use cases
+
+**Runtime SIMD dispatch.** My [first draft](https://internals.rust-lang.org/t/pre-rfc-opt-in-per-monomorphization-static-storage-in-generic-functions/24870) grew out of work on `v_escape`. I want to support any `W: std::io::Write`. I can choose between AVX2, SSE2 and a scalar fallback once for all writers, but I cannot pass a `File` to `escape_avx2::<Vec<u8>>`. A separate `AtomicPtr<()>` for each `W` would let me cache the selected function on first use and skip the CPU feature checks on later calls. Calling through an erased pointer still requires a [safety argument](#the-lifetime-objection).
+
+**Compiled regular expressions.** Suppose a parser calls `matches::<Digits>("123")` and then `matches::<Letters>("abc")`. With an ordinary local static, the second call rejects `"abc"` because it reuses the digits pattern. With the proposed attribute, each pattern type gets its own compiled expression and both calls succeed.
+
+```rust
+use regex::Regex;
+use std::sync::OnceLock;
+
+trait Pattern {
+    const SOURCE: &'static str;
+}
+
+fn matches<P: Pattern>(input: &str) -> bool {
+    #[per_monomorphization] // proposed
+    static COMPILED: OnceLock<Regex> = OnceLock::new();
+
+    let re = COMPILED.get_or_init(|| Regex::new(P::SOURCE).expect("invalid pattern"));
+    re.is_match(input)
+}
+```
+
+The static initializer just creates an empty lock. The closure reads `P::SOURCE` at runtime. Two other caches fit the same Phase 1 rule without any unsafe code.
+
+- **Serialization and schema generation.** A serializer and a database mapper can both call `schema::<Order>()` and reuse one `OnceLock<Schema>` filled by `Order::generate_schema`. Calling `schema::<Invoice>()` builds a separate schema.
+- **Fast Fourier transforms.** An `fft<const N: usize>` can compute its twiddle factors once per transform length. Calls with `N = 1024` and `N = 4096` use different tables. A `OnceLock<Vec<Complex>>` works in Phase 1. A `OnceLock<[Complex; N]>` would require a [generic storage type](#why-two-phases).
 
 ## What changes?
 
@@ -41,7 +69,7 @@ fn main() {
 
 Remove the attribute and [Rust today](https://doc.rust-lang.org/reference/items/static-items.html#statics--generics) gives `[0, 1, 2, 3]`. With the attribute, the first two calls share a counter because `Word` is an alias for `u32` and both const arguments evaluate to `4`. The next two calls each change one argument.
 
-My [first draft](https://internals.rust-lang.org/t/pre-rfc-opt-in-per-monomorphization-static-storage-in-generic-functions/24870) allowed duplicate cells for the same key. A cache can often tolerate a second computation. With two independent locks, both callers could enter the same critical section. I would give the attribute one predictable meaning and leave duplicate-tolerant caches to a separate proposal.
+My first draft allowed duplicate cells for the same key. A cache can often tolerate a second computation. With two independent locks, both callers could enter the same critical section. I would give the attribute one predictable meaning and leave duplicate-tolerant caches to a separate proposal.
 
 ## Which calls share storage?
 
@@ -55,6 +83,31 @@ Each key combines **the static declaration in its defining crate instance** with
 The attribute name is provisional. Two calls can share machine code while referring to different cells. Two copies of a function body can refer to the same cell. Inlining and code generation must preserve these observations.
 
 [Matthieum asked](https://internals.rust-lang.org/t/pre-rfc-opt-in-per-monomorphization-static-storage-in-generic-functions/24870/2) about selecting only some parameters. In `visit_schema<S, F>`, a cache in the function would be split by both the schema and the callback type. To share it across callbacks, put the static in a helper generic only over `S`. Explicit parameter lists could be considered alongside generic statics in [RFC PR #1520](https://github.com/rust-lang/rfcs/pull/1520).
+
+### How does this fit polymorphic code generation?
+
+Rust’s [polymorphic code generation experiment](https://github.com/rust-lang/goals/blob/main/src/2026/polymorphization.md) explores sharing a function body across types and passing type-specific information through hidden arguments. The proposed attribute makes the choice of storage observable even when the body never mentions `T` or `N`.
+
+For example, `next::<&u32, 4>()` and `next::<&f32, 4>()` could share the increment instructions. Each needs its own counter. Here is one possible translation with the hidden argument made explicit.
+
+```rust
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static U32_REF_4: AtomicUsize = AtomicUsize::new(0);
+static F32_REF_4: AtomicUsize = AtomicUsize::new(0);
+
+fn next_body(count: &AtomicUsize) -> usize {
+    count.fetch_add(1, Ordering::Relaxed)
+}
+
+fn main() {
+    assert_eq!(next_body(&U32_REF_4), 0);
+    assert_eq!(next_body(&F32_REF_4), 0);
+    assert_eq!(next_body(&U32_REF_4), 1);
+}
+```
+
+In this design, a caller that knows the full key supplies the address. Generic callers can forward it. If `rustc` specializes one call and shares the body for another, both paths must still reach the same cell for the same key. An initial implementation could keep affected functions monomorphized until it can pass the address through shared code.
 
 ## Why two phases?
 
@@ -82,7 +135,7 @@ type B = for<'a, 'b> fn(&'a u8, &'b u8) -> &'a u8;
 
 Both types satisfy `'static`. A function that always returns its second argument fits `A`. In `B`, the second argument may expire while the caller still uses the result. The proposed keys distinguish these [higher-ranked signatures](https://doc.rust-lang.org/reference/subtyping.html#higher-ranked). Renaming a bound lifetime preserves the key.
 
-This matters for my original `v_escape` use case. I can detect AVX2 or SSE2 once for all writers. But the selected function, say `escape_avx2::<W>`, depends on `W: std::io::Write`. Phase 1 could give each writer type its own slot for an erased pointer, subject to lifetime erasure. The key alone cannot justify casting it back. I must still establish [ABI compatibility](https://doc.rust-lang.org/std/primitive.fn.html#abi-compatibility), valid arguments and results for every caller, enabled [target features](https://doc.rust-lang.org/reference/attributes/codegen.html#the-target_feature-attribute) and the lifetime of the target code.
+In the [`v_escape` example](#use-cases), writer types that differ only in free lifetimes share a slot. The key alone cannot justify casting the erased pointer back to a function pointer for `W`. I must still establish [ABI compatibility](https://doc.rust-lang.org/std/primitive.fn.html#abi-compatibility), valid arguments and results for every caller, enabled [target features](https://doc.rust-lang.org/reference/attributes/codegen.html#the-target_feature-attribute) and the lifetime of the target code.
 
 I would consider generic initializers and generic storage types separately in Phase 2. Computing `size_of::<T>()` for a `usize` initializer is a much narrower problem than storing and retrieving `T`.
 
@@ -96,7 +149,7 @@ Independently loaded plugins, separate loader namespaces and artifacts assembled
 
 Suppose `left` and `right` both depend on a single `common` dynamic library. Each client instantiates `common::next::<u32, 4>` locally. Even with exactly one copy of `common`, each client can end up with a private counter. [Selecting each crate once](https://doc.rust-lang.org/nightly/nightly-rustc/rustc_metadata/dependency_format/index.html) is insufficient.
 
-The [diamond experiment](https://github.com/zzau13/rust-generic-statics-experiments/tree/45278386a60c318d9b7afb3d8fe71d5dfd13a7eb/experiments/phase-1-elf-diamond) reproduced this in C++ on Linux. Each column shows the values returned before two successive increments.
+The [diamond experiment](https://github.com/zzau13/rust-generic-statics-experiments/tree/main/experiments/phase-1-elf-diamond) reproduced this in C++ on Linux. Each column shows the values returned before two successive increments.
 
 | Layout | Ordinary counter in the common provider | Same template arguments |
 | --- | --- | --- |
@@ -163,7 +216,7 @@ The host can preallocate known cells or create them on first registration. It mu
 
 **Both plugins need the same registry instance.** A shared registry gives them `0, 1` for a fresh counter. Two private copies can give them `0, 0`. A registry cannot redirect existing private references in a prebuilt library. The experiments use agreed tags and a C interface for integer counters. [Rust’s native ABI](https://doc.rust-lang.org/reference/items/external-blocks.html#abi) gives independently built plugins no general compatibility guarantee.
 
-On Linux x86-64, a [Rust host using `libloading`](experiments/libloading-llvm/) ran the four calls from the opening example across two LLVM plugins. Private counters gave `[0, 0, 0, 0]`. Binding both plugins to the same Rust counters gave `[0, 1, 0, 0]`.
+On Linux x86-64, a [Rust host using `libloading`](https://github.com/zzau13/rust-generic-statics-experiments/tree/main/experiments/libloading-llvm) ran the four calls from the [counter example](#what-changes) across two LLVM plugins. Private counters gave `[0, 0, 0, 0]`. Binding both plugins to the same Rust counters gave `[0, 1, 0, 0]`.
 
 On macOS, the usual [two-level namespace](https://developer.apple.com/library/archive/documentation/Porting/Conceptual/PortingUnix/compiling/compiling.html) ties an import to a specific library. A host can also find each plugin’s setup function with [`dlsym` on its handle](https://developer.apple.com/library/archive/documentation/DeveloperTools/Conceptual/DynamicLibraries/100-Articles/DynamicLibraryUsageGuidelines.html).
 
@@ -173,7 +226,7 @@ If an `&'static` reference can escape, the storage must remain valid for the lif
 
 ## What the experiments establish
 
-The [test suite](https://github.com/zzau13/rust-generic-statics-experiments/tree/45278386a60c318d9b7afb3d8fe71d5dfd13a7eb/experiments) uses C++ templates, handwritten LLVM IR and stable Rust controls. The attribute remains a proposal. These experiments test which storage and linking strategies work under stated assumptions.
+The [test suite](https://github.com/zzau13/rust-generic-statics-experiments/tree/main/experiments) uses C++ templates, handwritten LLVM IR and stable Rust controls. The attribute remains a proposal. These experiments test which storage and linking strategies work under stated assumptions.
 
 ### Can a linker alone guarantee sharing?
 
@@ -189,7 +242,7 @@ The [Linux job](https://github.com/zzau13/rust-generic-statics-experiments/actio
 
 GCC emitted [`STB_GNU_UNIQUE`](https://gcc.gnu.org/onlinedocs/gcc/Code-Gen-Options.html#index-fno-gnu-unique) in the input object. Clang emitted weak symbols. On glibc, GNU unique lookup can [cross `RTLD_LOCAL` boundaries and ignore symbol versions](https://sourceware.org/glibc/manual/2.43/html_node/Dynamic-Linker-Hardening.html), but its [lookup table belongs to a namespace](https://codebrowser.dev/glibc/glibc/elf/dl-lookup.c.html#232). Changing only the linker never changed the counts in this test. I would avoid depending on either compiler’s default binding for a Rust guarantee.
 
-Three [loader tests](https://github.com/zzau13/rust-generic-statics-experiments/tree/45278386a60c318d9b7afb3d8fe71d5dfd13a7eb/experiments/elf-plugin-statics) explain why I would keep namespace management out of the language feature.
+Three [loader tests](https://github.com/zzau13/rust-generic-statics-experiments/tree/main/experiments/elf-plugin-statics) explain why I would keep namespace management out of the language feature.
 
 - **Ordinary loading.** All 32 plugins used the initial namespace. With host storage they observed `0` through `31` for each key. Three keys per plugin required 96 setup lookups and zero lookups during increments.
 - **Exhaustion.** Two simultaneous processes each held 15 extra namespaces with a dependency-free library. With libc, the default static TLS reserve ran out after 12 additional namespaces on the test machine.
@@ -203,7 +256,7 @@ Three [loader tests](https://github.com/zzau13/rust-generic-statics-experiments/
 | Linux x86-64 | Additional namespace, archive, relocation and duplicate-owner tests. The LLVM model also reproduced split storage with two independent resolvers. |
 | Cortex-M3 under QEMU | A `no_std` Rust control shared one ordinary static. Two freestanding C++ objects shared each template static and kept different keys separate in both link orders. |
 
-On all three desktop systems, both the fixed and extensible [host registries](https://github.com/zzau13/rust-generic-statics-experiments/tree/45278386a60c318d9b7afb3d8fe71d5dfd13a7eb/experiments/generic-static-owner-probe) passed the concurrent test. After two initial increments, two threads added 100,000 each. The final counters were `200002` and `1`. The loop made zero calls to the resolver. The test did not measure latency.
+On all three desktop systems, both the fixed and extensible [host registries](https://github.com/zzau13/rust-generic-statics-experiments/tree/main/experiments/generic-static-owner-probe) passed the concurrent test. After two initial increments, two threads added 100,000 each. The final counters were `200002` and `1`. The loop made zero calls to the resolver. The test did not measure latency.
 
 ## A possible implementation in `rustc`
 
@@ -213,7 +266,7 @@ Today [`MonoItem::Static`](https://doc.rust-lang.org/nightly/nightly-rustc/rustc
 2. Encode the defining crate instance, declaration and canonical arguments in metadata. The crate emitting an inlined copy adds no identity. A downstream type used as an argument retains its own defining crate. Compare full keys on hash matches and disambiguate or reject collisions. Neither a [function address](https://doc.rust-lang.org/std/ptr/fn.fn_addr_eq.html) nor a [type name](https://doc.rust-lang.org/std/any/fn.type_name.html) identifies the key.
 3. Record definitions, requirements and fixed providers. Within one image, emit one definition and references from other objects. [COMDAT](https://gabi.xinuos.com/elf/03-sheader.html) can eliminate duplicates during one link. Separately linked private definitions remain separate. Preserve observable addresses under optimization.
 
-This path needs no per-access type lookup. A first prototype could target one final link of Rust crates, including `no_std` builds. In the [LLVM archive probe](https://github.com/zzau13/rust-generic-statics-experiments/tree/45278386a60c318d9b7afb3d8fe71d5dfd13a7eb/experiments/per-monomorphization-probes), an unreferenced `linkonce_odr` definition disappeared before an external caller could link to it. `weak_odr` survived that test. The choice of linkage matters even before dynamic loading enters the picture.
+This path needs no per-access type lookup. A first prototype could target one final link of Rust crates, including `no_std` builds. In the [LLVM archive probe](https://github.com/zzau13/rust-generic-statics-experiments/tree/main/experiments/per-monomorphization-probes), an unreferenced `linkonce_odr` definition disappeared before an external caller could link to it. `weak_odr` survived that test. The choice of linkage matters even before dynamic loading enters the picture.
 
 ## What I would test in a Rust prototype
 
@@ -301,7 +354,7 @@ void main() {
 }
 ```
 
-Under D's [common instantiation rule](https://dlang.org/spec/template.html#common_instantiation), the first two calls refer to one instantiation even if they appear in different modules. The last two select fresh counters. This gives the opening example's `[0, 1, 0, 0]` on one thread and illustrates why I would include both arguments in the key even though neither appears in the body.
+Under D's [common instantiation rule](https://dlang.org/spec/template.html#common_instantiation), the first two calls refer to one instantiation even if they appear in different modules. The last two select fresh counters. On one thread the result is `[0, 1, 0, 0]`, just as in the [Rust counter example](#what-changes). Both arguments matter even though neither appears in the body.
 
 D's [ordinary mutable static](https://dlang.org/spec/attribute.html#static) gives each thread its own counter. A [`shared` static](https://dlang.org/spec/const3.html#shared_global) gives threads common storage, with concurrent increments requiring synchronization. I would keep Rust's existing `Sync` requirement. Two threads calling the proposed `next::<u32, 4>()` increment the same `AtomicUsize`.
 
