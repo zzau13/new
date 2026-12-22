@@ -130,7 +130,7 @@ The key consists of the **static declaration in its defining crate instance** an
 
 Within the guarantee, equal keys designate one allocation. Distinct keys have independent storage. References to the same nonzero-sized cell must agree on its address. [Zero-sized statics](https://doc.rust-lang.org/reference/items/static-items.html) can share an address even when their keys differ. Concurrent calls to `OnceLock::get_or_init` on one cell share a single successful initialization. The [existing rules for panic, retry and reentrancy](https://doc.rust-lang.org/std/sync/struct.OnceLock.html#method.get_or_init) apply.
 
-Inlining, sharing a function body, splitting code across codegen units (CGUs) and applying LTO must all preserve these observations.
+Inlining, sharing a function body, splitting code across codegen units (CGUs) and applying LTO must all preserve these observations. A function that accesses an annotated static must not be inlined across a crate boundary unless the mechanism that carries the key also crosses that boundary. The [technical notes](docs/technical-notes.md#sharing-a-function-body) describe the options; the current default is to keep those functions monomorphized.
 
 ### Proposed link check
 
@@ -185,6 +185,13 @@ Both types satisfy `'static`. A function that always returns its second argument
 
 **Sharing code requires preserving the key.** A [shared function body](docs/technical-notes.md#sharing-a-function-body) could take a hidden pointer to the cell. Generic callers might have to forward it through several layers. An `#[inline]` body can carry that requirement into another crate. Keeping those functions monomorphized could increase code size and compilation time. The cost of both approaches in `rustc` remains unmeasured.
 
+**Inlining is the hardest case.** An `#[inline]` body copied into another crate must still reach the same cell for its key. Two approaches are on the table, and neither is settled:
+
+- **Hidden pointer to the cell.** The shared body receives the cell address as an implicit argument. This preserves identity across crate and inline boundaries in principle, but it has many implementation problems. The pointer must be forwarded through every layer of generic calls that reaches the declaration, including functions that never mention the static. Code sharing across crates must thread it through signatures that do not otherwise carry it. Specialization, CGU partitioning and LTO must keep the pointer attached to the correct key. The ABI of generic functions changes even when callers cannot observe the static. `rustc` already passes hidden pointers for indirect arguments, so the mechanism exists, but the cost in compiler complexity and code generation is unmeasured.
+- **Forbid inlining of affected functions.** Functions that access an annotated static stay monomorphized. No copy of the body can escape to another crate without carrying its key, because no copy is emitted. The storage identity rule holds trivially. The trade-off is code size and compilation time, and callers lose an inlining opportunity they would otherwise have.
+
+Until one approach is validated, the conservative default is to **forbid inlining** on functions that access an annotated static. The [Rust prototype](docs/technical-notes.md#what-i-would-test-in-a-rust-prototype) should compare both approaches against code size, compilation time and the number of generated calls. A counterexample where inlining under either approach reaches a different cell for the same key would be valuable.
+
 **Typed caches remain out of scope.** An FFT can cache a `Vec<Complex>` in a fixed `OnceLock<Vec<Complex>>` and use `N` when building the table at runtime. Storing `[Complex; N]` directly would require a generic storage type.
 
 ## Prior art
@@ -194,6 +201,8 @@ Both types satisfy `'static`. A function that always returns its second argument
 ## Remaining work
 
 Before stabilization, a [Rust prototype](docs/technical-notes.md#what-i-would-test-in-a-rust-prototype) should test key equality after lifetime erasure, address identity under optimization and diagnostics for conflicting libraries. I would welcome a counterexample where two accesses with the same key reach different cells.
+
+The inlining question is open. The prototype should compare forbidding inlining against threading a hidden pointer through shared bodies, and measure code size, compilation time and generated calls across `#[inline]`, CGU partitioning and LTO. The goal is to find the optimal solution, not to commit to either mechanism in advance.
 
 ---
 
