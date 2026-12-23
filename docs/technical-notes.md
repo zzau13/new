@@ -1,6 +1,6 @@
 # Technical notes on per-monomorphization storage
 
-The [Phase 1 draft](../PRE-RFC.md) proposes storage selection. The [Phase 2 draft](../PRE-RFC-PHASE-2.md) explores generic stored types and initializers. These notes cover implementation options and measurements. The [phase documents](phases/README.md) track requirements, deferred designs and questions under review. The [experiment index](../README.md) lists commands and platform requirements.
+The [Phase 1 draft](../PRE-RFC.md) proposes storage selection. The [Phase 2 draft](../PRE-RFC-PHASE-2.md) explores generic stored types and initializers. These notes cover implementation options and measurements. The [phase documents](phases/README.md) track requirements, deferred designs and questions under review. The [experiment index](../experiments/README.md) lists commands and platform requirements.
 
 - [Linkage and storage identity](#linkage-and-storage-identity)
 - [Compiler implementation](#a-possible-implementation-in-rustc) and [code sharing](#sharing-a-function-body)

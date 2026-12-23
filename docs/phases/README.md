@@ -16,7 +16,7 @@ Give one short reason for deferral in the first draft. Discuss the proposed exte
 2. **Document the case before writing or running the experiment.** Add or update one entry in the appropriate document above. Reuse an existing entry for a repeat run. Identify what the new run will add or verify.
 3. **Choose the comparison.** State the expected observation and what would contradict it. Distinguish current Rust, a model and a compiler prototype. Link an existing suite or give the planned path under `experiments/`.
 
-A useful starting search from the repository root is `rg -n -i 'inline|inlining' PRE-RFC.md PRE-RFC-PHASE-2.md docs experiments -g '*.md'`. Substitute the terms relevant to the case.
+Use `python3 route.py inline` for an existing case and `python3 route.py sources inline` for primary sources. Substitute the relevant topic or term. See the [experiment index](../../experiments/README.md) for all suites.
 
 ### Case template
 
@@ -33,6 +33,6 @@ Use a short section or a table row with the same information. See the [inlining 
 
 ## After an experiment
 
-Save the source, reproduction steps, toolchain, results and failures under `experiments/` following the [reporting guide](../agents/experiments.md). Link the experiment README back to its case. Update the same entry with the outcome, limitations and any remaining question. Keep the original prediction and earlier results identifiable.
+Save the source, reproduction steps, toolchain, results and failures under `experiments/` following the [reporting guide](../agents/experiments.md). Link the experiment README back to its case and update the relevant [experiment index](../../experiments/README.md) row. Update the same entry with the outcome, limitations and any remaining question. Keep the original prediction and earlier results identifiable.
 
 If the evidence changes a decision, update the relevant phase and record the reason in the review entry. Update each affected draft when its scope, rationale or evidence changes.

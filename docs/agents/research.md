@@ -1,6 +1,6 @@
 # Research and attribution
 
-For a focused question, check the relevant source and any replies that qualify its claim. Search [the source catalog](sources.md) by topic, symbol, or post number. Extend it as you find links. Keep one link per line and track verification status separately.
+For a focused question, check the relevant source and any replies that qualify its claim. Search [the source catalog](sources.md) by topic, symbol or post number with `python3 route.py sources 1520` or `rg`. Extend it as you find links. Keep one link per line and track verification status separately.
 
 If research leads to an experiment, [record the case](../phases/README.md#before-an-experiment) with the sources and remaining gap before writing or running it. Track disputed interpretations in [open questions](../phases/open-questions.md).
 

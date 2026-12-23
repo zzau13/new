@@ -8,7 +8,7 @@ In either draft, the opening paragraph should identify the blocker, the proposed
 
 ## Scope of each draft
 
-Use the [Phase 1 notes](../phases/phase-1.md) for storage selection, link checks and prototype cases. Give one short reason for deferring generic types and initializers.
+Keep both English drafts self-contained. In [Phase 1](../../PRE-RFC.md#what-changes), explain all four decisions about plugins, duplicates, unverifiable links and the explicit attribute. Keep the static’s type and initializer fixed and briefly justify deferring capture. See the [Phase 1 notes](../phases/phase-1.md) for prototype cases.
 
 The [Phase 2 draft](../../PRE-RFC-PHASE-2.md) should stand on its own. Show one example for each kind of capture, explain type agreement after lifetime erasure and identify the costs of per-key evaluation. Keep the [Phase 2 notes](../phases/phase-2.md) and [open questions](../phases/open-questions.md) current. Treat Phase 1 as a proposal.
 

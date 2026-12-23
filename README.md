@@ -11,7 +11,7 @@ The [four design decisions](PRE-RFC.md#what-changes) address the [original polls
 
 These experiments use C++ templates and hand-written LLVM IR to test storage identity. The Rust attribute `#[per_monomorphization]` is proposed syntax.
 
-Start with the [phase index](docs/phases/README.md) to find existing cases and [open questions](docs/phases/open-questions.md).
+Use the [topic index](docs/routes/README.md) or `python3 route.py` to locate one section, case or log. For example, `python3 route.py inline case` reads only the [cross-crate inlining question](docs/phases/open-questions.md#cross-crate-inlining). The [phase index](docs/phases/README.md) describes the research workflow.
 
 **The shortest counterexample** is the [diamond dependency](experiments/phase-1-elf-diamond/). Two shared libraries both depend on the same `libcommon.so`. They observe 0 then 1 for an ordinary counter defined there. When each library privately instantiates the same template, both observe 0. Moving the specializations into the common provider restores 0 then 1 across all tested link orders and LTO settings.
 
@@ -25,7 +25,7 @@ See [compiler research](docs/agents/compiler.md) for the branch workflow, source
 
 Have a question the current tests miss? **You’re welcome to add any experiment that explores the proposal.** Try a different linker, reproduce a result on another target, or show where the proposed rules break down. A counterexample or a failed attempt is useful too.
 
-Before writing or running an experiment, [search the documentation and record the case](docs/phases/README.md#before-an-experiment). Reuse an existing entry when it covers your question. State what you expect and which observation would challenge it.
+Start with the [experiment index](experiments/README.md). Before writing or running a test, [search the documentation and record the case](docs/phases/README.md#before-an-experiment). Reuse an existing entry when it covers your question. State what you expect and which observation would challenge it.
 
 Open a pull request with a new folder under [`experiments/`](experiments/) or extend an existing test. Include the platform, toolchain, commands, observations and limitations. Link the experiment to the documented case and add the results to that entry.
 
@@ -66,18 +66,7 @@ The runner finds LLVM in the selected Rust toolchain. It runs all seven suites i
 
 LLVM verified five modules per target before and after optimization for Linux x86-64, Windows x64 and macOS arm64. On Linux, the Rust host loaded two plugins with `libloading` and ran the four calls from the pre-RFC. Private counters returned `[0, 0, 0, 0]`. With a shared Rust registry the same calls returned **`[0, 1, 0, 0]`**, with zero resolver calls during increments.
 
-| Experiment | What it checks | Evidence |
-| --- | --- | --- |
-| [Rust libloading host](experiments/libloading-llvm/) | LLVM plugins with private counters, shared and independent Rust registries, rejected bindings and reopening on glibc | [Log](experiments/libloading-llvm/results.txt) |
-| [ELF plugins](experiments/elf-plugin-statics/) | 32 plugins, local and global loading, GNU unique and weak symbols, hidden visibility, a shared provider, host registration, unloading, reloading and namespace limits | [Matrix](experiments/elf-plugin-statics/matrix.csv) · [Log](experiments/elf-plugin-statics/results.txt) · [Loader trace](experiments/elf-plugin-statics/loader-trace.txt) |
-| [Diamond dependency](experiments/phase-1-elf-diamond/) | Three storage layouts, two link orders and LTO on or off | [12 runs](experiments/phase-1-elf-diamond/results.txt) |
-| [Host registry](experiments/generic-static-owner-probe/) | Fixed and extensible registries, reverse key order, two concurrent writers, and isolated namespaces | [Log](experiments/generic-static-owner-probe/results.txt) |
-| [LLVM code generation](experiments/generic-static-llvm/) | Local definitions, imported data and pointers installed at load time across three targets | [Log](experiments/generic-static-llvm/results.txt) |
-| [Edge cases](experiments/generic-static-edge-cases/) | Independent owners with matching keys, ELF data relocations and an invalid constant initializer | [Log](experiments/generic-static-edge-cases/results.txt) |
-| [Linkage and Rust probes](experiments/per-monomorphization-probes/) | LLVM linkage, two static archives, 16 users, separate shared objects and Rust type-system test cases | [Linkage log](experiments/per-monomorphization-probes/elf-results.txt) and [Rust diagnostics](experiments/per-monomorphization-probes/current-results.txt) |
-| [Rust inlining](experiments/per-monomorphization-probes/inline/) | Two clients, four inlining settings and three final LTO modes | [IR and runtime results](experiments/per-monomorphization-probes/inline/results.txt) |
-
-A separate [ordinary Rust control](experiments/per-monomorphization-probes/ordinary/) checks `OnceLock` address identity and initialization across crates. All [18 runs](experiments/per-monomorphization-probes/ordinary/results.txt) passed with LTO off, thin or fat. Run it from the repository root with `python3 -B experiments/per-monomorphization-probes/ordinary/run.py`. The [six example controls](experiments/per-monomorphization-probes/examples/) check the draft’s code samples separately.
+Find the commands, cases and evidence in the [Rust](experiments/index/rust.md), [linking](experiments/index/linking.md) and [plugin](experiments/index/plugins.md) indexes. The [ordinary Rust control](experiments/per-monomorphization-probes/ordinary/) also passed [18 runs](experiments/per-monomorphization-probes/ordinary/results.txt) checking `OnceLock` address identity and initialization across crates with LTO off, thin or fat.
 
 ## What the plugin tests show
 

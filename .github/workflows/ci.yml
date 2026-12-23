@@ -69,6 +69,10 @@ jobs:
         with:
           python-version: '3.15'
 
+      - name: Check documentation routes and experiment coverage
+        if: runner.os == 'Linux'
+        run: python -B -m unittest discover -s tests
+
       - name: Install Rust nightly and its LLVM tools
         run: |
           rustup toolchain install "${{ env.RUSTUP_TOOLCHAIN }}" --profile minimal --component llvm-tools-preview --no-self-update
