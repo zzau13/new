@@ -1,8 +1,17 @@
 # Experiments for per-monomorphization statics in Rust
 
-Can two libraries agree on the address of a static for the same generic arguments? The [Pre-RFC](PRE-RFC.md) explains the [four design decisions](PRE-RFC.md#four-design-decisions), including when Rust should guarantee a single storage cell. You can [join the discussion and vote in the four polls on Rust Internals](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886).
+Can two libraries agree on the address of a static for the same generic arguments? The two Pre-RFCs address separate parts of this question.
+
+| Draft for Rust Internals | Scope | Research notes |
+| --- | --- | --- |
+| [Phase 1 · Per-monomorphization storage](PRE-RFC.md) | Select one cell per key with a fixed type and initializer. | [Storage rules and prototype cases](docs/phases/phase-1.md) |
+| [Phase 2 · Generic types and constant initializers](PRE-RFC-PHASE-2.md) | Explore whether the type or initializer may capture enclosing arguments. | [Safety and evaluation](docs/phases/phase-2.md) |
+
+The [four design decisions](PRE-RFC.md#what-changes) address the [original polls on Rust Internals](https://internals.rust-lang.org/t/poll-pre-rfc-opt-in-per-monomorphization-storage-for-local-statics/24886).
 
 These experiments use C++ templates and hand-written LLVM IR to test storage identity. The Rust attribute `#[per_monomorphization]` is proposed syntax.
+
+Start with the [phase index](docs/phases/README.md) to find existing cases and [open questions](docs/phases/open-questions.md).
 
 **The shortest counterexample** is the [diamond dependency](experiments/phase-1-elf-diamond/). Two shared libraries both depend on the same `libcommon.so`. They observe 0 then 1 for an ordinary counter defined there. When each library privately instantiates the same template, both observe 0. Moving the specializations into the common provider restores 0 then 1 across all tested link orders and LTO settings.
 
@@ -16,7 +25,9 @@ See [compiler research](docs/agents/compiler.md) for the branch workflow, source
 
 Have a question the current tests miss? **You’re welcome to add any experiment that explores the proposal.** Try a different linker, reproduce a result on another target, or show where the proposed rules break down. A counterexample or a failed attempt is useful too.
 
-Open a pull request with a new folder under [`experiments/`](experiments/) or extend an existing test. Include the question you tested, the platform and toolchain, the commands to run it, and what you expected and observed. A small, self-contained example is enough.
+Before writing or running an experiment, [search the documentation and record the case](docs/phases/README.md#before-an-experiment). Reuse an existing entry when it covers your question. State what you expect and which observation would challenge it.
+
+Open a pull request with a new folder under [`experiments/`](experiments/) or extend an existing test. Include the platform, toolchain, commands, observations and limitations. Link the experiment to the documented case and add the results to that entry.
 
 If you only have an idea or a surprising result, [open an issue](https://github.com/zzau13/rust-generic-statics-experiments/issues/new). You can also share the output of an existing test on your platform.
 
@@ -24,7 +35,7 @@ If you only have an idea or a surprising result, [open an issue](https://github.
 
 [GitHub Actions](.github/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. It also checks the [Rust nightly manifest](https://static.rust-lang.org/dist/channel-rust-nightly.toml) at 04:17 and 16:17 UTC. The first scheduled check to see a new nightly date starts the four test jobs. A cache entry for that date skips repeat scheduled tests. Pushes, pull requests and manual runs always run the tests.
 
-All four jobs install the same dated `nightly-YYYY-MM-DD`. Each desktop job checks ordinary statics, five expected compiler errors and a Rust host that loads LLVM plugins with `libloading`. The [LLVM setup](rust_llvm.py) checks that `opt`, `llc` and the Linux shared library from `llvm-tools-preview` match the LLVM version reported by `rustc -vV`. These tools compile the handwritten IR. The C++ and linker comparisons still use the platform toolchains.
+All four jobs install the same dated `nightly-YYYY-MM-DD`. Each desktop job checks ordinary statics, [eight expected compiler errors](experiments/per-monomorphization-probes/current-results.txt) and a Rust host that loads LLVM plugins with `libloading`. The [LLVM setup](rust_llvm.py) checks that `opt`, `llc` and the Linux shared library from `llvm-tools-preview` match the LLVM version reported by `rustc -vV`. These tools compile the handwritten IR. The C++ and linker comparisons still use the platform toolchains.
 
 | Target | Tests |
 | --- | --- |
@@ -63,7 +74,8 @@ LLVM verified five modules per target before and after optimization for Linux x8
 | [Host registry](experiments/generic-static-owner-probe/) | Fixed and extensible registries, reverse key order, two concurrent writers, and isolated namespaces | [Log](experiments/generic-static-owner-probe/results.txt) |
 | [LLVM code generation](experiments/generic-static-llvm/) | Local definitions, imported data and pointers installed at load time across three targets | [Log](experiments/generic-static-llvm/results.txt) |
 | [Edge cases](experiments/generic-static-edge-cases/) | Independent owners with matching keys, ELF data relocations and an invalid constant initializer | [Log](experiments/generic-static-edge-cases/results.txt) |
-| [Linkage and Rust probes](experiments/per-monomorphization-probes/) | LLVM linkage, two static archives, 16 users, separate shared objects and Rust type-system test cases | [Linkage log](experiments/per-monomorphization-probes/elf-results.txt) |
+| [Linkage and Rust probes](experiments/per-monomorphization-probes/) | LLVM linkage, two static archives, 16 users, separate shared objects and Rust type-system test cases | [Linkage log](experiments/per-monomorphization-probes/elf-results.txt) and [Rust diagnostics](experiments/per-monomorphization-probes/current-results.txt) |
+| [Rust inlining](experiments/per-monomorphization-probes/inline/) | Two clients, four inlining settings and three final LTO modes | [IR and runtime results](experiments/per-monomorphization-probes/inline/results.txt) |
 
 A separate [ordinary Rust control](experiments/per-monomorphization-probes/ordinary/) checks `OnceLock` address identity and initialization across crates. All [18 runs](experiments/per-monomorphization-probes/ordinary/results.txt) passed with LTO off, thin or fat. Run it from the repository root with `python3 -B experiments/per-monomorphization-probes/ordinary/run.py`. The [six example controls](experiments/per-monomorphization-probes/examples/) check the draft’s code samples separately.
 
@@ -86,6 +98,6 @@ python -B experiments/generic-static-llvm/test_native.py
 cargo run --locked --manifest-path experiments/libloading-llvm/Cargo.toml
 ```
 
-The [experimental Rust checks](experiments/per-monomorphization-probes/#rust-tests) explore generic storage types and initializers beyond the first RFC. The [first RFC](PRE-RFC.md#four-design-decisions) keeps both fixed and uses the enclosing type and const arguments only to select storage.
+The [experimental Rust checks](experiments/per-monomorphization-probes/#rust-tests) explore [deferred captures](docs/phases/phase-2.md#evidence-and-proposed-tests). The [first RFC](PRE-RFC.md#what-belongs-in-the-first-rfc-and-why-require-an-attribute) keeps both fixed and uses the enclosing type and const arguments only to select storage.
 
 An LLM assisted with the experiment design, implementation, test runs and documentation.

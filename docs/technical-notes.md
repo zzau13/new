@@ -1,11 +1,12 @@
 # Technical notes on per-monomorphization storage
 
-The [Pre-RFC](../PRE-RFC.md) defines the proposed behavior. These notes separate implementation options, existing measurements and tests that still need a Rust prototype. The [experiment index](../README.md) lists commands and platform requirements.
+The [Phase 1 draft](../PRE-RFC.md) proposes storage selection. The [Phase 2 draft](../PRE-RFC-PHASE-2.md) explores generic stored types and initializers. These notes cover implementation options and measurements. The [phase documents](phases/README.md) track requirements, deferred designs and questions under review. The [experiment index](../README.md) lists commands and platform requirements.
 
 - [Linkage and storage identity](#linkage-and-storage-identity)
 - [Compiler implementation](#a-possible-implementation-in-rustc) and [code sharing](#sharing-a-function-body)
+- [Deferred types and initializers](phases/phase-2.md) and [open questions](phases/open-questions.md)
 - [Diamond dependency](#the-diamond-experiment) and [plugin loading](#plugin-loading)
-- [Experimental results](#what-the-experiments-establish) and [prototype tests](#what-i-would-test-in-a-rust-prototype)
+- [Experimental results](#what-the-experiments-establish) and [Phase 1 prototype cases](phases/phase-1.md#prototype-cases)
 - [Prior art in Nim, C++, C# and D](#prior-art)
 
 ## Linkage and storage identity
@@ -51,9 +52,18 @@ fn main() {
 }
 ```
 
-In this design, a caller that knows the full key supplies the address. Generic callers can forward it. If `rustc` specializes one call and shares the body for another, both paths must still reach the same cell for the same key. An initial implementation could keep affected functions monomorphized until it can pass the address through shared code.
+A caller that knows the key can supply the address. Generic callers that share code may need to forward it through several layers. This can change the internal calling convention on those paths. If a function is taken as a function pointer, a wrapper could supply the address while preserving the original signature. A specialized body can use the cell directly. Both paths must agree when the key is the same.
 
-To measure the cost, compare those two implementations on a chain of generic callers. Vary `#[inline]`, CGU partitioning and LTO. Check the addresses first, then compare binary size, build time and the generated calls. The experiments below do not measure those costs.
+**Inlining is a separate choice.** In the [ordinary Rust control](../experiments/per-monomorphization-probes/inline/), two clients each emitted a body for `next::<u32, 4>()` with `#[inline(never)]`. With no hint, `#[inline]` or `#[inline(always)]`, the increment appeared directly in each caller’s pre-link IR. Both clients referenced the same external `COUNT` in every build. All [12 executions](../experiments/per-monomorphization-probes/inline/results.txt) observed one address and returned `0, 1`. The two bodies show why even an out-of-line access needs a binding to the correct cell.
+
+For the first prototype, keep a specialized body and disable inlining of functions that access an annotated static. Enforce the restriction in MIR and the backend, including LTO. Source-level [inlining attributes are hints](https://doc.rust-lang.org/reference/attributes/codegen.html#the-inline-attribute). Then vary two choices independently.
+
+| How the body reaches the cell | Inlining disabled | Inlining enabled |
+| --- | --- | --- |
+| Direct reference in a specialization | Resolve every emitted copy to the same provider for its key. | Keep the original declaration and substituted arguments when moving the access into another crate. |
+| Hidden pointer in a shared body | Forward the pointer through generic callers. | Preserve the pointer or replace it with a reference to the same allocation. |
+
+Test a chain of generic callers across crates. Mix direct calls, function pointers and inlined accesses for one key, then vary only `T` or `N` to check independence. Compare addresses with a constant reference and check initialization counts. After those checks pass, measure build time, binary size and remaining calls across CGU counts and LTO modes. The ordinary control measures none of these prototype costs.
 
 ## The diamond experiment
 
@@ -77,7 +87,7 @@ The [glibc loader](https://codebrowser.dev/glibc/glibc/elf/dl-open.c.html#853) h
 
 ### What the compiler, loader and host each do
 
-- **`rustc`** must prove uniqueness in each checked graph or reject the link. An independent plugin load can occur after compilation and depends on runtime inputs. See [the two executions of one host](../PRE-RFC.md#four-design-decisions).
+- **`rustc`** must prove uniqueness in each checked graph or reject the link. An independent plugin load can occur after compilation and depends on runtime inputs. See [the two executions of one host](../PRE-RFC.md#why-cant-rustc-guarantee-one-cell-across-independent-plugins-at-link-time).
 - **The host** defines the required behavior across plugins, including whether they must share a cell or remain isolated.
 - **The plugin-loading library** enforces that policy. It may use `libloading` to open modules and resolve entry points. A host that handles loading itself assumes the same obligations. A host using glibc directly can transfer a valid handle into [`Library::from_raw`](https://docs.rs/libloading/latest/libloading/os/unix/struct.Library.html#method.from_raw) under its safety contract.
 
@@ -130,26 +140,6 @@ These [test drivers](../README.md) ran in GitHub Actions run 50878294722. The li
 | [Cortex-M3 (QEMU)](https://github.com/zzau13/rust-generic-statics-experiments/actions/runs/50878294722/job/157042916755) | A `no_std` Rust control shared one ordinary static. Two freestanding C++ objects shared each template static and kept different keys separate in both link orders. |
 
 On all three desktop systems and in the [archived Linux run](../experiments/generic-static-owner-probe/results.txt), both the fixed and extensible [host registries](https://github.com/zzau13/rust-generic-statics-experiments/tree/main/experiments/generic-static-owner-probe) passed the concurrent test. After two initial increments, two threads added 100,000 each. The final counters were `200002` and `1`. The loop made zero calls to the resolver. The test did not measure latency.
-
-## What I would test in a Rust prototype
-
-The [ordinary control](../experiments/per-monomorphization-probes/ordinary/main.rs) expects all type arguments to share its unannotated declaration. With the attribute, varying either a type or a const argument must select an independent cell. The [broader experimental matrix](../experiments/per-monomorphization-probes/proposed.rs) assumes generic types and initializers beyond the first RFC.
-
-| Test | Expected result |
-| --- | --- |
-| Alias, normalized projection or equivalent const expression | Same cell for the same key |
-| Initialize `slot::<u8, 4>()` from the draft with `7` | `slot::<u8, { 2 + 2 }>()` observes `7`. The cells for `u16, 4` and `u8, 8` stay empty. |
-| Annotate `static CELL: OnceLock<T> = OnceLock::new();` or `static LEN: usize = N;` | Reject the enclosing parameter capture just as for an ordinary static. |
-| Runtime argument, non-const call, non-`Sync` type or borrowed storage that may expire | Reject the annotated static. |
-| Newtype, distinct declaration, different const value, distinct defining crate instance or different concrete `Self` | Independent cells |
-| Distinct closure types or function items with the same signature | Separate keys. If both coerce to the same function pointer type before the generic call, that type selects one key. |
-| A cross-crate call, an inlined copy and a reference formed during constant evaluation | Same address for a nonzero-sized cell |
-| Multiple threads calling `OnceLock::get_or_init` | One shared cell with the [existing panic and retry rules](https://doc.rust-lang.org/std/sync/struct.OnceLock.html#method.get_or_init) |
-| Conflicting private definitions in prebuilt Rust libraries | A diagnostic naming both providers, even if the native linker would accept them |
-
-Repeat the tests with 1 and 16 codegen units, reversed link order, incremental rebuilds and LTO disabled, thin or fat. Include a shared provider, an unrelated dynamic dependency and a constant reference on each supported platform.
-
-Measure the cost of [sharing a function body](#sharing-a-function-body) on the same configurations. A successful C++ or LLVM model cannot establish how a Rust implementation handles keys.
 
 ## Prior art
 

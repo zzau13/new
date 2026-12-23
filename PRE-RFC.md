@@ -1,4 +1,4 @@
-# [Pre-RFC] Opt-in per-monomorphization storage for local statics
+# [Pre-RFC] Opt-in per-monomorphization storage for local statics (Phase 1)
 
 ## Summary
 
@@ -33,7 +33,7 @@ With `type Word = u32;`, the first two calls select the same pair.
 | `next::<f32, 4>()` | 2 | 0 |
 | `next::<u32, 8>()` | 3 | 0 |
 
-A [regex cache](experiments/per-monomorphization-probes/examples/tests/controls.rs) could give each pattern type its own empty `OnceLock<Regex>` and compile the pattern on first use.
+In the [ordinary Rust regex example](experiments/per-monomorphization-probes/examples/tests/controls.rs), compiling the digits pattern first makes the letters matcher reject `"abc"`. A separate `OnceLock<Regex>` per pattern type would fix that.
 
 ### The diamond case
 
@@ -104,9 +104,9 @@ fn slot<T, const N: usize>() -> &'static OnceLock<u32> {
 }
 ```
 
-`slot::<u8, 4>()`, `slot::<u16, 4>()` and `slot::<u8, 8>()` select three cells. Each starts as an empty `OnceLock<u32>`. The closure passed to `get_or_init` can use `T` and `N` at runtime.
+`slot::<u8, 4>()`, `slot::<u16, 4>()` and `slot::<u8, 8>()` select three cells. Each starts as an empty `OnceLock<u32>`. A call to `slot::<T, N>().get_or_init(|| compute::<T, N>())` can use both arguments at runtime to produce a `u32`. Only the selected cell records the result.
 
-**Why stop here?** In this example every caller stores a `u32`. Storing `T` would also require proving that callers sharing a key after lifetime erasure can safely exchange values of their respective types. Even a fixed `usize` initialized with `N` would require changing which parameters a nested initializer can capture. Both extensions can be evaluated separately once the storage rule is established.
+**Why defer [generic types and initializers](PRE-RFC-PHASE-2.md)?** Counters, locks and regex caches need only a separate cell per key. A generic stored type would require proving that callers sharing a key after lifetime erasure can [safely exchange values](https://internals.rust-lang.org/t/generic-statics-within-generic-functions/24575/23). A generic initializer would change what a nested item can capture and when it is evaluated. [Keeping both fixed](https://internals.rust-lang.org/t/generic-statics-within-generic-functions/24575/24) lets us address storage identity independently.
 
 **The attribute preserves compatibility.** An existing generic function might use an ordinary `static INIT: Once` to register one process hook across all its callers. Automatically splitting it by type would silently register the hook multiple times. Only `#[per_monomorphization]` opts a declaration into the new behavior.
 
@@ -118,7 +118,7 @@ Allow `#[per_monomorphization]` on a local, non-`mut` static in a function or me
 
 The stored type must satisfy `Sync + 'static`. Interior mutability is allowed. Selecting storage imposes no new bounds on the function’s type arguments.
 
-The [nested item capture rules](https://doc.rust-lang.org/error_codes/E0401.html) and [constant evaluation rules](https://doc.rust-lang.org/reference/const_eval.html#const-context) still apply. Even with the attribute, `static CELL: OnceLock<T> = OnceLock::new();` and `static LEN: usize = N;` remain errors. The former captures `T` in the type and the latter captures `N` in the initializer.
+The [nested item capture rules](https://doc.rust-lang.org/error_codes/E0401.html) and [constant evaluation rules](https://doc.rust-lang.org/reference/const_eval.html#const-context) still apply. Even with the attribute, `static CELL: OnceLock<T> = OnceLock::new();` and `static LEN: usize = N;` remain errors.
 
 ### Which calls share storage?
 
@@ -130,7 +130,7 @@ The key consists of the **static declaration in its defining crate instance** an
 
 Within the guarantee, equal keys designate one allocation. Distinct keys have independent storage. References to the same nonzero-sized cell must agree on its address. [Zero-sized statics](https://doc.rust-lang.org/reference/items/static-items.html) can share an address even when their keys differ. Concurrent calls to `OnceLock::get_or_init` on one cell share a single successful initialization. The [existing rules for panic, retry and reentrancy](https://doc.rust-lang.org/std/sync/struct.OnceLock.html#method.get_or_init) apply.
 
-Inlining, sharing a function body, splitting code across codegen units (CGUs) and applying LTO must all preserve these observations. A function that accesses an annotated static must not be inlined across a crate boundary unless the mechanism that carries the key also crosses that boundary. The [technical notes](docs/technical-notes.md#sharing-a-function-body) describe the options; the current default is to keep those functions monomorphized.
+Inlining, sharing a function body, splitting code across codegen units (CGUs) and applying LTO must preserve these observations. Across crates, `rustc` may inline an access only if the copy retains the original key or a binding to its cell. For example, if `relay<F>()` calls `next::<u32, 4>()`, inlining `next` into `relay` must never add `F` to the counter’s key.
 
 ### Proposed link check
 
@@ -166,33 +166,17 @@ At runtime, `std::ptr::eq(REF, counter::<u32>())` must hold. The link check must
 
 ### Lifetimes and unsafe code
 
-> This could be a problem, so we would have to set the types to have a lifetime outside the scope.
+`slot::<&'a u8, 4>()` and `slot::<&'static u8, 4>()` select the same `OnceLock<u32>`. The borrow only selects storage. Both callers can store a `u32` safely. For function pointer arguments, [renaming a bound lifetime](docs/phases/phase-1.md#lifetimes-and-unsafe-code) preserves the key, while changing which lifetimes are tied together can select a different cell.
 
-`counter::<&'a u8>()` and `counter::<&'static u8>()` select the same `AtomicUsize`. Sharing that cell gives no proof that the argument types are interchangeable. In `v_escape`, I must justify [ABI compatibility](https://doc.rust-lang.org/std/primitive.fn.html#abi-compatibility), arguments, results, [target features](https://doc.rust-lang.org/reference/attributes/codegen.html#the-target_feature-attribute) and code lifetime for every caller that recovers a function pointer from the slot.
-
-The [lifetime objection](https://internals.rust-lang.org/t/generic-statics-within-generic-functions/24575?page=2) also explains why the key must preserve relationships between bound lifetimes. Consider two possible type arguments to `slot`.
-
-```rust
-type A = for<'a> fn(&'a u8, &'a u8) -> &'a u8;
-type B = for<'a, 'b> fn(&'a u8, &'b u8) -> &'a u8;
-```
-
-Both types satisfy `'static`. A function that always returns its second argument fits `A`. In `B`, the second argument may expire while the caller still uses the result. The proposed keys distinguish these [higher-ranked signatures](https://doc.rust-lang.org/reference/subtyping.html#higher-ranked). Renaming a bound lifetime preserves the key.
+In the proposed `v_escape` cache, the fixed type would be `AtomicPtr<()>`. A shared key gives no proof that two writer types are interchangeable. I must still justify the [calling convention](https://doc.rust-lang.org/std/primitive.fn.html#abi-compatibility), arguments, results, [target features](https://doc.rust-lang.org/reference/attributes/codegen.html#the-target_feature-attribute) and code lifetime for every caller that recovers a function pointer.
 
 ## Drawbacks
 
 **A private change can break a downstream build.** Suppose only `left` has a private counter. A new release of `right` adds a call to `next::<u32, 4>()` and binds its own counter. Under this proposal `app` now fails to link even though every public signature is unchanged. This is a narrower version of the [compatibility concern raised about banning generic statics in Rust `dylib`s](https://internals.rust-lang.org/t/generic-type-dependent-static-data/8602/7). Rebuilding both clients as `rlib`s could put their definitions in one link. Users of prebuilt libraries may have to wait for their providers to coordinate.
 
-**Sharing code requires preserving the key.** A [shared function body](docs/technical-notes.md#sharing-a-function-body) could take a hidden pointer to the cell. Generic callers might have to forward it through several layers. An `#[inline]` body can carry that requirement into another crate. Keeping those functions monomorphized could increase code size and compilation time. The cost of both approaches in `rustc` remains unmeasured.
+**The first prototype would forgo inlining.** I would disable inlining of functions that access an annotated static until we can verify that the binding survives. This can leave an extra call on a hot path. Two crates can still instantiate the same function. In an [ordinary Rust control](experiments/per-monomorphization-probes/inline/), both clients emitted `next::<u32, 4>()` with `#[inline(never)]`. Both referred to one counter. Even out-of-line copies need the link check.
 
-**Inlining is the hardest case.** An `#[inline]` body copied into another crate must still reach the same cell for its key. Two approaches are on the table, and neither is settled:
-
-- **Hidden pointer to the cell.** The shared body receives the cell address as an implicit argument. This preserves identity across crate and inline boundaries in principle, but it has many implementation problems. The pointer must be forwarded through every layer of generic calls that reaches the declaration, including functions that never mention the static. Code sharing across crates must thread it through signatures that do not otherwise carry it. Specialization, CGU partitioning and LTO must keep the pointer attached to the correct key. The ABI of generic functions changes even when callers cannot observe the static. `rustc` already passes hidden pointers for indirect arguments, so the mechanism exists, but the cost in compiler complexity and code generation is unmeasured.
-- **Forbid inlining of affected functions.** Functions that access an annotated static stay monomorphized. No copy of the body can escape to another crate without carrying its key, because no copy is emitted. The storage identity rule holds trivially. The trade-off is code size and compilation time, and callers lose an inlining opportunity they would otherwise have.
-
-Until one approach is validated, the conservative default is to **forbid inlining** on functions that access an annotated static. The [Rust prototype](docs/technical-notes.md#what-i-would-test-in-a-rust-prototype) should compare both approaches against code size, compilation time and the number of generated calls. A counterexample where inlining under either approach reaches a different cell for the same key would be valuable.
-
-**Typed caches remain out of scope.** An FFT can cache a `Vec<Complex>` in a fixed `OnceLock<Vec<Complex>>` and use `N` when building the table at runtime. Storing `[Complex; N]` directly would require a generic storage type.
+**Shared code may need an extra argument.** A specialized body can refer directly to its cell. A [body shared across keys](docs/technical-notes.md#sharing-a-function-body) could instead take a hidden pointer. Generic callers might have to forward it through several layers, including functions that never mention the static. An inlined copy must preserve that binding too. The effects on code size and compilation time remain unmeasured.
 
 ## Prior art
 
@@ -200,9 +184,9 @@ Until one approach is validated, the conservative default is to **forbid inlinin
 
 ## Remaining work
 
-Before stabilization, a [Rust prototype](docs/technical-notes.md#what-i-would-test-in-a-rust-prototype) should test key equality after lifetime erasure, address identity under optimization and diagnostics for conflicting libraries. I would welcome a counterexample where two accesses with the same key reach different cells.
+Before stabilization, a [Rust prototype](docs/phases/phase-1.md#prototype-cases) should test key equality after lifetime erasure, address identity under optimization and diagnostics for conflicting libraries. I would welcome a counterexample where two accesses with the same key reach different cells.
 
-The inlining question is open. The prototype should compare forbidding inlining against threading a hidden pointer through shared bodies, and measure code size, compilation time and generated calls across `#[inline]`, CGU partitioning and LTO. The goal is to find the optimal solution, not to commit to either mechanism in advance.
+To decide when to lift the inlining restriction, compare each way of reaching the cell with inlining disabled and enabled. Check addresses and counter values first. Then measure code size, compilation time and remaining calls across `#[inline]` settings, CGU counts and LTO modes.
 
 ---
 

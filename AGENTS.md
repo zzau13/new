@@ -2,16 +2,21 @@
 
 Treat `#[per_monomorphization]` as proposed Rust syntax. Distinguish current behavior, proposed guarantees, experimental results, and analysis. Flag missing evidence.
 
-When revising [PRE-RFC.md](PRE-RFC.md), lead with the historical blockers, the proposed solution, and its drawbacks. The first RFC lets type and const arguments select storage only. Keep the static’s type and initializer fixed. Make the [four decisions](PRE-RFC.md#four-design-decisions) and their rationale self-contained.
+Maintain two independent English drafts. Lead with the blocker, the proposed solution and its drawbacks.
 
-Update and save documentation and experiments together in the repository. Include each experiment’s source, reproduction steps, toolchain, and results. Link affected claims to the evidence and record failures and limitations.
+- [Phase 1](PRE-RFC.md) covers storage selection only. Keep the [four decisions](PRE-RFC.md#what-changes) self-contained. Keep the type and initializer fixed and briefly justify deferring capture.
+- [Phase 2](PRE-RFC-PHASE-2.md) proposes generic stored types and constant initializers. Discuss them independently. Both drafts describe proposed syntax.
+
+**Before writing or running an experiment**, search the documentation, sources and previous results. [Record or update the case](docs/phases/README.md#before-an-experiment) with the question, evidence gap, method and expected outcome.
+
+**After the run**, save source, reproduction steps, toolchain, results and failures together. Link the case and experiment in both directions. Update the documentation with observations and limits.
 
 ## Read on demand
 
 Start with the files relevant to the task. Skip these guides unless you need them.
 
 - [Writing and review](docs/agents/review.md) for Pre-RFC structure, style, and examples.
-- [First RFC](docs/agents/phase-1.md) for storage keys, safety, and link checks.
+- [Phase index](docs/phases/README.md) for phase-specific notes, [open questions](docs/phases/open-questions.md) and the experiment case template.
 - [Alternatives](docs/agents/alternatives.md) for design comparisons.
 - [Experiments](docs/agents/experiments.md) for test selection and reporting.
 - [Compiler research](docs/agents/compiler.md) for editing the Rust submodule and recording compiler revisions.

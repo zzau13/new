@@ -43,7 +43,8 @@ def check_current():
     compile_rust("current.rs", "-o", executable("current"))
     sp.run([executable("current")], check=True)
     print("Ordinary Rust run-pass checks passed")
-    for case in ("reverse", "invariant", "capture", "argument", "sync"):
+    for case in ("reverse", "invariant", "capture", "argument", "sync",
+                 "array", "initializer", "send"):
         compile_rust("current.rs", fail=case)
 
 

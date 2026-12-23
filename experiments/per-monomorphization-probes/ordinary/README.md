@@ -1,6 +1,6 @@
 # Ordinary Rust statics across crates, CGUs and LTO
 
-Does a local static in a generic function always get LLVM `internal` linkage? Can two crates observe one address and one initialization without a `weak_odr` definition of the cell?
+Does a local static in a generic function always get LLVM `internal` linkage? Can two crates observe one address and one initialization without a `weak_odr` definition of the cell? See [Phase 1 evidence](../../../docs/phases/phase-1.md#existing-evidence) for the corresponding prototype checks.
 
 ## Reproduce
 

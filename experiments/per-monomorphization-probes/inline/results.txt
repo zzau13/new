@@ -1,0 +1,37 @@
+rustc 1.102.0-nightly (995a63205 2026-12-14)
+binary: rustc
+commit-hash: 995a63205eff9820d50bcdd66137a222c8f67cc2
+commit-date: 2026-12-14
+host: x86_64-unknown-linux-gnu
+release: 1.102.0-nightly
+LLVM version: 23.1.7
+flags --edition=2021 -O -Ccodegen-units=1 -Cembed-bitcode=yes -Csymbol-mangling-version=v0
+libraries --crate-type=rlib --emit=link,llvm-ir -Clto=off
+
+inline=default storage_definition=@_RNvNvCs43YZmDPRk57_7storage4next5COUNT
+left increment_in=_RNvCs1UVUnMHccKS_4left4call calls_to_next=0 COUNT=external
+right increment_in=_RNvCsaApZipHC2Q1_5right4call calls_to_next=0 COUNT=external
+lto=off values=0,1 same_address=true
+lto=thin values=0,1 same_address=true
+lto=fat values=0,1 same_address=true
+
+inline=never storage_definition=@_RNvNvCs43YZmDPRk57_7storage4next5COUNT
+left increment_in=_RINvCs43YZmDPRk57_7storage4nextmKj4_ECs1UVUnMHccKS_4left calls_to_next=1 COUNT=external
+right increment_in=_RINvCs43YZmDPRk57_7storage4nextmKj4_ECsaApZipHC2Q1_5right calls_to_next=1 COUNT=external
+lto=off values=0,1 same_address=true
+lto=thin values=0,1 same_address=true
+lto=fat values=0,1 same_address=true
+
+inline=hint storage_definition=@_RNvNvCs43YZmDPRk57_7storage4next5COUNT
+left increment_in=_RNvCs1UVUnMHccKS_4left4call calls_to_next=0 COUNT=external
+right increment_in=_RNvCsaApZipHC2Q1_5right4call calls_to_next=0 COUNT=external
+lto=off values=0,1 same_address=true
+lto=thin values=0,1 same_address=true
+lto=fat values=0,1 same_address=true
+
+inline=always storage_definition=@_RNvNvCs43YZmDPRk57_7storage4next5COUNT
+left increment_in=_RNvCs1UVUnMHccKS_4left4call calls_to_next=0 COUNT=external
+right increment_in=_RNvCsaApZipHC2Q1_5right4call calls_to_next=0 COUNT=external
+lto=off values=0,1 same_address=true
+lto=thin values=0,1 same_address=true
+lto=fat values=0,1 same_address=true

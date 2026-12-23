@@ -2,6 +2,8 @@
 
 The `rust/` submodule has its own branches, index and history. This repository pins a single compiler commit. Run the commands below from the experiments repository root.
 
+Before writing or running a compiler experiment, [search the documentation and record the case](../phases/README.md#before-an-experiment). Link the relevant compiler source and revision to the case.
+
 ## Start from the recorded revision
 
 In a fresh clone, run `git submodule update --init -- rust`. For an existing checkout, inspect its state before switching revisions.

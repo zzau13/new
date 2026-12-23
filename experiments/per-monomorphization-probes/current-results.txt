@@ -1,0 +1,120 @@
+rustc 1.102.0-nightly (995a63205 2026-12-14)
+binary: rustc
+commit-hash: 995a63205eff9820d50bcdd66137a222c8f67cc2
+commit-date: 2026-12-14
+host: x86_64-unknown-linux-gnu
+release: 1.102.0-nightly
+LLVM version: 23.1.7
+Ordinary Rust run-pass checks passed
+current.rs fail_reverse rejected as expected
+error[E0308]: mismatched types
+  --> current.rs:48:5
+   |
+47 | fn reverse(f: A) -> B {
+   |                     - expected `for<'a, 'b> fn(&'a u8, &'b u8) -> &'a u8` because of return type
+48 |     f
+   |     ^ one type is more general than the other
+   |
+   = note: expected fn pointer `for<'a, 'b> fn(&'a _, &'b _) -> &'a _`
+              found fn pointer `for<'a> fn(&'a _, &'a _) -> &'a _`
+
+
+current.rs fail_invariant rejected as expected
+error[E0308]: mismatched types
+  --> current.rs:53:5
+   |
+53 |     cell
+   |     ^^^^ one type is more general than the other
+   |
+   = note: expected reference `&OnceLock<for<'a> fn(&'a _, &'a _) -> &'a _>`
+              found reference `&OnceLock<for<'a, 'b> fn(&'a _, &'b _) -> &'a _>`
+
+
+current.rs fail_capture rejected as expected
+error[E0401]: can't use generic parameters from outer item
+  --> current.rs:58:27
+   |
+57 | fn ordinary_capture<T: Send + Sync + 'static>() {
+   |                     - type parameter from outer item
+58 |     static CELL: OnceLock<T> = OnceLock::new();
+   |            ----           ^ use of generic parameter from outer item
+   |            |
+   |            generic parameter used in this inner static item
+   |
+   = note: nested items are independent from their parent item for everything except for privacy and name resolution
+   = note: a `static` is a separate item from the item that contains it
+
+
+current.rs fail_argument rejected as expected
+error: lifetime may not live long enough
+  --> current.rs:63:5
+   |
+62 | fn short<'a>() {
+   |          -- lifetime `'a` defined here
+63 |     storage::<OnceLock<&'a str>>();
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ requires that `'a` must outlive `'static`
+
+
+current.rs fail_sync rejected as expected
+error[E0277]: `Cell<u8>` cannot be shared between threads safely
+  --> current.rs:68:15
+   |
+68 |     storage::<std::cell::Cell<u8>>();
+   |               ^^^^^^^^^^^^^^^^^^^ `Cell<u8>` cannot be shared between threads safely
+   |
+   = help: the trait `Sync` is not implemented for `Cell<u8>`
+   = note: if you want to do aliasing and mutation between multiple threads, use `std::sync::RwLock` or `std::sync::atomic::AtomicU8` instead
+note: required by a bound in `storage`
+  --> current.rs:16:15
+   |
+16 | fn storage<S: Sync + 'static>() {}
+   |               ^^^^ required by this bound in `storage`
+
+
+current.rs fail_array rejected as expected
+error[E0401]: can't use generic parameters from outer item
+  --> current.rs:73:33
+   |
+72 | fn array<const N: usize>() {
+   |                - const parameter from outer item
+73 |     static TABLE: OnceLock<[u8; N]> = OnceLock::new();
+   |            -----                ^ use of generic parameter from outer item
+   |            |
+   |            generic parameter used in this inner static item
+   |
+   = note: nested items are independent from their parent item for everything except for privacy and name resolution
+   = note: a `static` is a separate item from the item that contains it
+
+
+current.rs fail_initializer rejected as expected
+error[E0401]: can't use generic parameters from outer item
+  --> current.rs:78:25
+   |
+77 | fn length<const N: usize>() {
+   |                 - const parameter from outer item
+78 |     static LEN: usize = N;
+   |            ---          ^ use of generic parameter from outer item
+   |            |
+   |            generic parameter used in this inner static item
+   |
+   = note: nested items are independent from their parent item for everything except for privacy and name resolution
+   = note: a `static` is a separate item from the item that contains it
+
+
+current.rs fail_send rejected as expected
+error[E0277]: `T` cannot be sent between threads safely
+  --> current.rs:83:15
+   |
+83 |     storage::<OnceLock<T>>();
+   |               ^^^^^^^^^^^ `T` cannot be sent between threads safely
+   |
+   = note: required for `OnceLock<T>` to implement `Sync`
+note: required by a bound in `storage`
+  --> current.rs:16:15
+   |
+16 | fn storage<S: Sync + 'static>() {}
+   |               ^^^^ required by this bound in `storage`
+help: consider further restricting type parameter `T` with trait `Send`
+   |
+82 | fn needs_send<T: Sync + 'static + std::marker::Send>() {
+   |                                 +++++++++++++++++++

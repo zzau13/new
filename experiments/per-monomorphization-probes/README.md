@@ -1,6 +1,6 @@
 # Typed per-monomorphization statics — probes
 
-These sources accompany the Pre-RFC. The archived results cover the LLVM experiment and an ordinary Rust control. CI also runs the current-language Rust checks on Linux, macOS and Windows. The proposed attribute still needs a compiler implementation. No compiler outputs are bundled.
+These sources accompany the [Phase 1](../../PRE-RFC.md) and [Phase 2](../../PRE-RFC-PHASE-2.md) drafts. The archived results cover the LLVM experiment and ordinary Rust controls. CI also runs the current-language Rust checks on Linux, macOS and Windows. The proposed attribute still needs a compiler implementation. No compiler outputs are bundled.
 
 ## ELF results
 
@@ -23,9 +23,15 @@ The [ordinary Rust examples](examples/) check the counter, regex cache, constant
 
 Run `python3 -B experiments/per-monomorphization-probes/ordinary/run.py` from the repository root. This standalone [ordinary Rust control](ordinary/) compares two linkage choices, verifies actual module counts and checks one `OnceLock` address across crates, constant data and concurrent callers. All [18 configurations](ordinary/results.txt) passed. This uses the current semantics in which two type arguments share the same declaration.
 
+## Inlining across crates
+
+The [inlining control](inline/) compares four settings on a generic function, then links each with LTO off, thin and fat. Even with `#[inline(never)]`, each client emitted its own specialization. All [12 runs](inline/results.txt) observed one ordinary counter. See the [open question about cross-crate inlining](../../docs/phases/open-questions.md#cross-crate-inlining) for the planned prototype comparison.
+
 ## Rust tests
 
 Use Python 3 and a recent Rust compiler for your platform. Set `RUSTC` to choose a compiler binary. The driver prints the compiler version, checks a positive build first, then enables each negative case separately. It checks that an error points into the expected declaration and prints the diagnostic for review. Exact UI diagnostics depend on the implementation.
+
+The [recorded diagnostics](current-results.txt) come from `python3 -B experiments/per-monomorphization-probes/rust_tests.py` at the repository root on Linux x86-64. Absolute source paths have been shortened to `current.rs`. The [positive checks](current.rs) passed, including a short-lived borrow used as a type argument with fixed storage. All eight negative cases failed as expected, including independent captures of `T` in a type, `N` in an array length and `N` in a constant initializer. The [Phase 2 draft verification](../../docs/phases/phase-2.md#draft-verification) reproduced this output on 2026-12-23.
 
 | Command | Scope |
 |---|---|
@@ -33,6 +39,6 @@ Use Python 3 and a recent Rust compiler for your platform. Set `RUSTC` to choose
 | `python3 rust_tests.py --proposed` | Adds proposed syntax, rejection cases and a run-pass test using two downstream crates. |
 | `python3 rust_tests.py --matrix` | Repeats the experimental link test with 1, 2 and 16 codegen units and LTO off, thin and fat. |
 
-Both experimental commands use [proposed.rs](proposed.rs) to explore possible extensions beyond the first RFC. Their positive cases assume a static type or initializer may refer to enclosing generic parameters. A compiler implementing the [first RFC](../../PRE-RFC.md#four-design-decisions) alone should reject such captures. See the [storage selection tests](../../docs/technical-notes.md#what-i-would-test-in-a-rust-prototype) for the intended behavior. Set `PROPOSAL_FLAGS` for any feature gate required by a prototype.
+Both experimental commands use [proposed.rs](proposed.rs) to explore [the Phase 2 proposal](../../PRE-RFC-PHASE-2.md). Their positive cases assume a static type or initializer may refer to enclosing generic parameters. A compiler implementing the [first RFC](../../PRE-RFC.md#what-belongs-in-the-first-rfc-and-why-require-an-attribute) alone should reject such captures. See the [storage selection tests](../../docs/phases/phase-1.md#prototype-cases) for the intended behavior. Set `PROPOSAL_FLAGS` for any feature gate required by a prototype.
 
 The future run-pass test checks independent specializations, alias and projection normalization, higher-ranked signatures, equal and unequal const values, short borrows in size calculations and concurrent initialization. It checks that the `B` cell stays empty without ever calling a function through a potentially incorrect signature. Incremental edits, cross-image inlining, nontrivial relocations and native Windows and macOS links still need integration tests.
